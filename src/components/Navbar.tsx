@@ -79,15 +79,6 @@ export default function Navbar() {
                   </span>
                   <span>{user.fullName.split(" ").slice(-2).join(" ")}</span>
                 </Link>
-                <button
-                  className="nav-logout"
-                  onClick={async () => {
-                    await logout();
-                    router.push("/");
-                  }}
-                >
-                  Đăng xuất
-                </button>
               </div>
             ) : (
               <Link href="/login" className="nav-login">
