@@ -1,0 +1,227 @@
+"use client";
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  MapPin,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
+import { getArtistBySlug } from "@/lib/data";
+import { formatPrice } from "@/lib/format";
+import type { Artist } from "@/types";
+
+export default function ArtistPage() {
+  const params = useParams<{ slug: string }>();
+  const router = useRouter();
+  const [artist, setArtist] = useState<Artist | null>(null);
+  useEffect(() => {
+    if (params.slug)
+      getArtistBySlug(params.slug).then((value) => setArtist(value ?? null));
+  }, [params.slug]);
+  if (!artist)
+    return (
+      <div className="container" style={{ padding: "100px 0" }}>
+        <div className="empty-state">Đang tải hồ sơ...</div>
+      </div>
+    );
+  const coverUrl =
+    artist.coverUrl ||
+    "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1600&auto=format&fit=crop&q=85";
+  const avatarUrl =
+    artist.avatarUrl ||
+    "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80";
+  const roleLabel = artist.services
+    .map(
+      (service) =>
+        ({
+          PHOTOGRAPHY: "Photographer",
+          MAKEUP: "Makeup Artist",
+          RETOUCH: "Retoucher",
+        })[service],
+    )
+    .join(" · ");
+  return (
+    <>
+      <section className="artist-cover">
+        <img src={coverUrl} alt={`Portfolio ${artist.stageName}`} />
+        <div className="artist-cover-content">
+          <span className="eyebrow">{roleLabel}</span>
+          <h1>{artist.stageName}</h1>
+          <div className="artist-cover-meta">
+            <span>
+              <Star size={14} fill="currentColor" color="#E9B458" />{" "}
+              {artist.ratingAvg.toFixed(1)} ({artist.reviewCount} đánh giá)
+            </span>
+            <span>
+              <MapPin size={14} /> {artist.district}, {artist.city}
+            </span>
+          </div>
+        </div>
+        <div className="artist-cover-actions">
+          <button
+            className="button button-secondary"
+            onClick={() => router.push(`/booking/${artist.slug}`)}
+          >
+            Đặt lịch <ArrowUpRight size={15} />
+          </button>
+        </div>
+      </section>
+      <div className="container artist-profile-layout">
+        <div className="artist-main-column">
+          <section className="artist-intro">
+            <div className="artist-intro-avatar">
+              <img src={avatarUrl} alt={artist.stageName} />
+            </div>
+            <div>
+              <h2>About {artist.stageName}</h2>
+              <p>{artist.bio}</p>
+            </div>
+          </section>
+
+          <section className="artist-block">
+            <h3>Phong cách</h3>
+            <div className="tag-row">
+              {artist.styles.map((style) => (
+                <span
+                  className="style-tag"
+                  style={{ fontSize: 10, padding: "7px 12px" }}
+                  key={style}
+                >
+                  {style}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          <section className="artist-block">
+            <h3>
+              Portfolio{" "}
+              <span
+                style={{
+                  fontSize: 11,
+                  color: "var(--subtle)",
+                  fontWeight: 600,
+                }}
+              >
+                {" "}
+                / {artist.portfolio.length.toString().padStart(2, "0")}
+              </span>
+            </h3>
+            <div className="portfolio-grid">
+              {artist.portfolio.map((item) => (
+                <div className="portfolio-item" key={item.id}>
+                  <img src={item.imageUrl} alt={item.title} />
+                  <small>{item.title}</small>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="artist-block">
+            <h3>Dịch vụ chính</h3>
+            <div className="artist-package-table-wrap">
+              <table className="artist-package-table">
+                <tbody>
+                  {artist.packages.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <span className="artist-package-name">{item.name}</span>
+                        {item.description && (
+                          <span className="artist-package-description">
+                            {item.description}
+                          </span>
+                        )}
+                      </td>
+                      <td className="artist-package-price">
+                        {formatPrice(item.price)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+          {artist.addons.length > 0 && (
+            <section className="artist-block">
+              <h3>Dịch vụ bổ sung</h3>
+              <div className="artist-package-table-wrap">
+                <table className="artist-package-table">
+                  <tbody>
+                    {artist.addons.map((item) => (
+                      <tr key={item.id}>
+                        <td className="artist-package-name">{item.name}</td>
+                        <td className="artist-package-price">
+                          {formatPrice(item.price)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </div>
+        <aside className="artist-sidebar">
+          <div className="artist-booking-card">
+            <span className="booking-from">Bắt đầu từ</span>
+            <div className="booking-price">
+              {formatPrice(artist.startingPrice)} <small>/ gói</small>
+            </div>
+            <button
+              className="button button-primary button-full"
+              onClick={() => router.push(`/booking/${artist.slug}`)}
+            >
+              Đặt lịch với {artist.stageName.split(" ").slice(-1)[0]}{" "}
+              <ArrowUpRight size={16} />
+            </button>
+            <div className="booking-card-line">
+              <CalendarDays size={16} /> Lịch nhận booking
+            </div>
+            <div className="availability-note">
+              {artist.availability ?? "Liên hệ để kiểm tra lịch trống."}
+            </div>
+            <div className="booking-card-line">
+              <MapPin size={16} /> {artist.district}, {artist.city}
+            </div>
+            <div className="booking-card-line">
+              <ShieldCheck size={16} /> Đặt cọc 30% qua VietQR
+            </div>
+            <div className="booking-card-line">
+              <Clock3 size={16} /> Thời gian phản hồi trong 24 giờ
+            </div>
+            <div style={{ display: "flex", gap: 9, marginTop: 16 }}>
+              {artist.socialLinks?.instagram && (
+                <a
+                  className="button button-secondary button-small"
+                  href={artist.socialLinks.instagram}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Instagram <ArrowUpRight size={13} />
+                </a>
+              )}
+              {artist.socialLinks?.facebook && (
+                <a
+                  className="button button-secondary button-small"
+                  href={artist.socialLinks.facebook}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Facebook <ArrowUpRight size={13} />
+                </a>
+              )}
+            </div>
+          </div>
+          <div className="notice" style={{ marginTop: 13 }}>
+            <CheckCircle2 size={16} /> Thông tin giá được hiển thị trước khi xác
+            nhận đặt lịch.
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

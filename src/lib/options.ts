@@ -1,0 +1,15 @@
+export const STYLE_OPTIONS = [
+  "Hàn Quốc",
+  "Nhật Bản",
+  "Douyin",
+  "Vintage",
+  "Editorial",
+  "Minimalist",
+  "Street",
+  "Cinematic",
+  "Corporate",
+  "Cô dâu",
+  "Âu Mỹ",
+  "Tự nhiên",
+  "Cổ điển",
+] as const;

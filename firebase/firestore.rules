@@ -1,0 +1,92 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isAdmin() {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'hoangthienphan25@gmail.com';
+    }
+    function isArtistAccount(artistId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/users/$(artistId)).data.role == 'ARTIST';
+    }
+    function isClientAccount(clientId) {
+      return signedIn()
+        && request.auth.token.email_verified == true
+        && get(/databases/$(database)/documents/users/$(clientId)).data.role == 'CLIENT';
+    }
+    function isBookingParty(data) {
+      return signedIn() && (data.clientId == request.auth.uid || data.artistId == request.auth.uid);
+    }
+
+    match /users/{userId} {
+      allow get: if (signedIn() && request.auth.uid == userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if (signedIn() && request.auth.uid == userId
+        && request.auth.token.email_verified == true
+        && request.resource.data.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'CLIENT')
+        || (isAdmin() && request.resource.data.uid == userId);
+      allow update: if (signedIn() && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.role == resource.data.role
+        && (resource.data.role == 'ARTIST' || request.auth.token.email_verified == true)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'email', 'emailVerified', 'fullName', 'avatarUrl', 'phone', 'city', 'district', 'address', 'isProfileCompleted'
+        ]))
+        || (isAdmin() && request.resource.data.uid == userId);
+      allow delete: if false;
+    }
+
+    match /artists/{artistId} {
+      allow read: if true;
+      allow create, update: if isAdmin()
+        || (signedIn() && request.auth.uid == artistId
+          && request.resource.data.uid == artistId
+          && isArtistAccount(artistId));
+      allow delete: if isAdmin() || (signedIn() && request.auth.uid == artistId && isArtistAccount(artistId));
+    }
+
+    match /bookings/{bookingId} {
+      allow create: if signedIn()
+        && request.resource.data.clientId == request.auth.uid
+        && isClientAccount(request.auth.uid)
+        && request.resource.data.artistId is string
+        && isArtistAccount(request.resource.data.artistId)
+        && request.resource.data.status == 'PENDING_DEPOSIT'
+        && request.resource.data.totalAmount is number
+        && request.resource.data.depositAmount is number
+        && request.resource.data.remainingAmount is number;
+      allow get, list: if isBookingParty(resource.data);
+      allow update: if isBookingParty(resource.data)
+        && request.resource.data.clientId == resource.data.clientId
+        && request.resource.data.artistId == resource.data.artistId
+        && request.resource.data.orderCode == resource.data.orderCode
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'workspace'])
+        && (
+          (request.auth.uid == resource.data.clientId && isClientAccount(request.auth.uid) && (
+            (request.resource.data.status == 'DEPOSIT_REPORTED' && resource.data.status == 'PENDING_DEPOSIT' && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles) ||
+            (request.resource.data.status == 'BALANCE_REPORTED' && resource.data.status == 'PREVIEW_READY' && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles) ||
+            (request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workspace']) && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles)
+          )) ||
+          (request.auth.uid == resource.data.artistId && isArtistAccount(request.auth.uid) && (
+            (request.resource.data.status == 'DEPOSIT_PAID' && resource.data.status == 'DEPOSIT_REPORTED' && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
+            (request.resource.data.status == 'PREVIEW_READY' && resource.data.status in ['DEPOSIT_PAID', 'PREVIEW_READY'] && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
+            (request.resource.data.status == 'COMPLETED' && resource.data.status == 'BALANCE_REPORTED' && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
+            (request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workspace']) && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles)
+          ))
+        );
+      allow delete: if false;
+    }
+
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.clientId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}
