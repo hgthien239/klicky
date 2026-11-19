@@ -90,13 +90,24 @@ async function ensureProfile(
     email,
     emailVerified: false,
     fullName,
-    avatarUrl,
+    ...(avatarUrl ? { avatarUrl } : {}),
     role: "CLIENT",
     isProfileCompleted: false,
   };
 
   await setDoc(userRef, profile);
   return profile;
+}
+
+async function isExistingArtistProfile(uid: string): Promise<boolean> {
+  if (!db) {
+    throw new Error(
+      "Firebase Firestore chưa được khởi tạo. Kiểm tra cấu hình NEXT_PUBLIC_FIREBASE trong .env.local rồi khởi động lại server.",
+    );
+  }
+
+  const snapshot = await getDoc(doc(db, "users", uid));
+  return snapshot.exists() && snapshot.data().role === "ARTIST";
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -126,20 +137,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        const profile = await ensureProfile(
-          firebaseUser.uid,
-          firebaseUser.email ?? "",
-          firebaseUser.displayName ?? "Klicky member",
-          firebaseUser.photoURL ?? undefined,
-        );
-
-        if (!firebaseUser.emailVerified && profile.role !== "ARTIST") {
+        if (
+          !firebaseUser.emailVerified &&
+          !(await isExistingArtistProfile(firebaseUser.uid))
+        ) {
           if (auth) await signOut(auth);
           if (!active) return;
           setUser(null);
           setIsDemo(false);
           return;
         }
+
+        const profile = await ensureProfile(
+          firebaseUser.uid,
+          firebaseUser.email ?? "",
+          firebaseUser.displayName ?? "Klicky member",
+          firebaseUser.photoURL ?? undefined,
+        );
 
         if (!active) return;
         setUser({ ...profile, emailVerified: firebaseUser.emailVerified });
@@ -169,13 +183,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         email,
         password,
       );
-      const profile = await ensureProfile(
-        credential.user.uid,
-        credential.user.email ?? email,
-        credential.user.displayName ?? email.split("@")[0],
-        credential.user.photoURL ?? undefined,
-      );
-      if (!credential.user.emailVerified && profile.role !== "ARTIST") {
+      if (
+        !credential.user.emailVerified &&
+        !(await isExistingArtistProfile(credential.user.uid))
+      ) {
         try {
           await sendEmailVerification(credential.user);
         } finally {
@@ -185,6 +196,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           "Email chưa được xác thực. Klicky đã gửi lại liên kết xác thực; vui lòng kiểm tra hộp thư trước khi đăng nhập.",
         );
       }
+      const profile = await ensureProfile(
+        credential.user.uid,
+        credential.user.email ?? email,
+        credential.user.displayName ?? email.split("@")[0],
+        credential.user.photoURL ?? undefined,
+      );
       const verifiedProfile = {
         ...profile,
         emailVerified: credential.user.emailVerified,

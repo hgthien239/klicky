@@ -32,7 +32,7 @@ export default function Footer() {
         <div className="footer-contact">
           <span className="footer-heading">Về chúng tôi</span>
           <a href="mailto:hello@klicky.vn">
-            hello@klicky.vn <ArrowUpRight size={15} />
+            klicky.ftuhcmc@gmail.com <ArrowUpRight size={15} />
           </a>
           <span>+84 816 128 102</span>
           <span>15 D5, Phường Thạnh Mỹ Tây, TP. Hồ Chí Minh</span>

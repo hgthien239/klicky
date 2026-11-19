@@ -220,16 +220,6 @@ export default function DashboardPage() {
               </span>
               <ArrowUpRight size={14} />
             </Link>
-            <Link className="quick-link" href="/dashboard">
-              <span>
-                <CalendarDays
-                  size={14}
-                  style={{ display: "inline", marginRight: 8 }}
-                />
-                Quản lý lịch hẹn
-              </span>
-              <ArrowUpRight size={14} />
-            </Link>
             {isArtist && (
               <Link className="quick-link" href="/studio">
                 <span>

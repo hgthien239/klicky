@@ -26,7 +26,10 @@ export default function LoginPage() {
       } else {
         await signUp(name, email, password);
       }
-      router.replace("/");
+      const redirectTo = new URLSearchParams(window.location.search).get(
+        "redirect",
+      );
+      router.replace(redirectTo?.startsWith("/") ? redirectTo : "/");
     } catch (err) {
       const message =
         err instanceof Error
@@ -51,7 +54,10 @@ export default function LoginPage() {
     setBusy(true);
     try {
       await signInGoogle();
-      router.replace("/");
+      const redirectTo = new URLSearchParams(window.location.search).get(
+        "redirect",
+      );
+      router.replace(redirectTo?.startsWith("/") ? redirectTo : "/");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Google Sign-In chưa khả dụng.",

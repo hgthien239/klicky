@@ -7,6 +7,7 @@ import {
   CalendarDays,
   CheckCircle2,
   Clock3,
+  MessageCircle,
   MapPin,
   ShieldCheck,
   Star,
@@ -14,15 +15,50 @@ import {
 import { getArtistBySlug } from "@/lib/data";
 import { formatPrice } from "@/lib/format";
 import type { Artist } from "@/types";
+import { useAuth } from "@/context/AuthContext";
+import { useMessaging } from "@/context/MessagingContext";
 
 export default function ArtistPage() {
   const params = useParams<{ slug: string }>();
   const router = useRouter();
+  const { user } = useAuth();
+  const { openConversation } = useMessaging();
   const [artist, setArtist] = useState<Artist | null>(null);
+  const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
   useEffect(() => {
     if (params.slug)
       getArtistBySlug(params.slug).then((value) => setArtist(value ?? null));
   }, [params.slug]);
+  async function messageArtist() {
+    if (!artist) return;
+    if (!user || user.uid.startsWith("demo-")) {
+      router.push(
+        `/login?redirect=${encodeURIComponent(`/artist/${artist.slug}`)}`,
+      );
+      return;
+    }
+    setChatBusy(true);
+    setChatError("");
+    try {
+      const conversationId = await openConversation({
+        uid: artist.uid,
+        name: artist.stageName,
+        avatarUrl: artist.avatarUrl,
+        role: "ARTIST",
+        roleLabel,
+      });
+      router.push(`/messages/${conversationId}`);
+    } catch (error) {
+      setChatError(
+        error instanceof Error
+          ? error.message
+          : "Không thể mở cuộc trò chuyện.",
+      );
+    } finally {
+      setChatBusy(false);
+    }
+  }
   if (!artist)
     return (
       <div className="container" style={{ padding: "100px 0" }}>
@@ -65,11 +101,13 @@ export default function ArtistPage() {
         <div className="artist-cover-actions">
           <button
             className="button button-secondary"
-            onClick={() => router.push(`/booking/${artist.slug}`)}
+            onClick={messageArtist}
+            disabled={chatBusy}
           >
-            Đặt lịch <ArrowUpRight size={15} />
+            {chatBusy ? "Đang mở..." : "Nhắn tin"} <MessageCircle size={15} />
           </button>
         </div>
+        {chatError && <div className="artist-chat-error">{chatError}</div>}
       </section>
       <div className="container artist-profile-layout">
         <div className="artist-main-column">
@@ -173,10 +211,11 @@ export default function ArtistPage() {
             </div>
             <button
               className="button button-primary button-full"
-              onClick={() => router.push(`/booking/${artist.slug}`)}
+              onClick={messageArtist}
+              disabled={chatBusy}
             >
-              Đặt lịch với {artist.stageName.split(" ").slice(-1)[0]}{" "}
-              <ArrowUpRight size={16} />
+              Nhắn tin với {artist.stageName.split(" ").slice(-1)[0]}{" "}
+              <MessageCircle size={16} />
             </button>
             <div className="booking-card-line">
               <CalendarDays size={16} /> Lịch nhận booking

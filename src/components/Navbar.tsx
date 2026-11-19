@@ -2,14 +2,24 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, Menu, Moon, Sun, UserRound, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Menu,
+  MessageCircle,
+  Moon,
+  Sun,
+  UserRound,
+  X,
+} from "lucide-react";
 import Logo from "@/components/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import AccountModal from "@/components/AccountModal";
+import { useMessaging } from "@/context/MessagingContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
+  const { unreadCount } = useMessaging();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -67,6 +77,23 @@ export default function Navbar() {
             >
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
+            <Link
+              href="/messages"
+              className={`icon-button nav-messages ${pathname.startsWith("/messages") ? "active" : ""}`}
+              aria-label={
+                unreadCount > 0
+                  ? `Tin nhắn, ${unreadCount} tin chưa đọc`
+                  : "Tin nhắn"
+              }
+              onClick={() => setOpen(false)}
+            >
+              <MessageCircle size={18} />
+              {unreadCount > 0 && (
+                <span className="nav-unread-badge">
+                  {unreadCount > 99 ? "99+" : unreadCount}
+                </span>
+              )}
+            </Link>
             {user ? (
               <div className="nav-user-wrap">
                 <Link href="/dashboard" className="nav-account">

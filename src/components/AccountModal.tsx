@@ -52,7 +52,6 @@ export default function AccountModal({
         district: district.trim(),
         address: address.trim(),
       });
-      setMessage("Thông tin tài khoản đã được cập nhật.");
     } catch (saveError) {
       setError(
         saveError instanceof Error
