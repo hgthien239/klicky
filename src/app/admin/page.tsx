@@ -325,6 +325,12 @@ export default function AdminPage() {
             ADMIN · TÀI KHOẢN FREELANCER
           </span>
           <h1>Quản lý freelancer</h1>
+          <Link
+            className="button button-secondary button-small"
+            href="/admin/news"
+          >
+            Quản lý tin tức
+          </Link>
         </div>
       </div>
 

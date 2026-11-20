@@ -40,6 +40,7 @@ export default function Navbar() {
 
   const links = [
     { href: "/explore", label: "Khám phá" },
+    { href: "/news", label: "Tin tức" },
     { href: "/freelancer", label: "Trở thành Freelancer" },
   ];
   return (
@@ -55,6 +56,7 @@ export default function Navbar() {
                 onClick={() => setOpen(false)}
                 className={
                   pathname === item.href ||
+                  (item.href === "/news" && pathname.startsWith("/news")) ||
                   (item.href === "/freelancer" &&
                     pathname.startsWith("/freelancer"))
                     ? "active"

@@ -45,6 +45,7 @@ export default function Footer() {
         </div>
         <div className="footer-col">
           <span className="footer-heading">Klicky</span>
+          <Link href="/news">Tin tức</Link>
           <Link href="/#how-it-works">Cách hoạt động</Link>
           <Link href="/dashboard">Quản lý lịch hẹn</Link>
           <Link href="/freelancer">Trở thành freelancer</Link>

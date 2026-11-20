@@ -122,6 +122,67 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /news/{articleId} {
+      allow get, list: if resource.data.status == 'PUBLISHED' || isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title', 'slug', 'excerpt', 'coverImage', 'coverCaption', 'bodyHtml',
+          'status', 'authorName', 'publishedAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'title', 'slug', 'excerpt', 'coverImage', 'coverCaption', 'bodyHtml',
+          'status', 'authorName', 'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.slug is string
+        && request.resource.data.slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && request.resource.data.slug.size() <= 160
+        && request.resource.data.excerpt is string
+        && request.resource.data.excerpt.size() > 0
+        && request.resource.data.excerpt.size() <= 240
+        && request.resource.data.coverImage is string
+        && request.resource.data.coverCaption is string
+        && request.resource.data.bodyHtml is string
+        && request.resource.data.bodyHtml.size() <= 1000000
+        && request.resource.data.status in ['DRAFT', 'PUBLISHED']
+        && request.resource.data.authorName is string
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == 'DRAFT'
+          || (request.resource.data.publishedAt is timestamp
+            && request.resource.data.publishedAt <= request.time));
+      allow update: if isAdmin()
+        && request.resource.data.keys().hasOnly([
+          'title', 'slug', 'excerpt', 'coverImage', 'coverCaption', 'bodyHtml',
+          'status', 'authorName', 'publishedAt', 'updatedAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'title', 'slug', 'excerpt', 'coverImage', 'coverCaption', 'bodyHtml',
+          'status', 'authorName', 'updatedAt'
+        ])
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 140
+        && request.resource.data.slug is string
+        && request.resource.data.slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && request.resource.data.slug.size() <= 160
+        && request.resource.data.excerpt is string
+        && request.resource.data.excerpt.size() > 0
+        && request.resource.data.excerpt.size() <= 240
+        && request.resource.data.coverImage is string
+        && request.resource.data.coverCaption is string
+        && request.resource.data.bodyHtml is string
+        && request.resource.data.bodyHtml.size() <= 1000000
+        && request.resource.data.status in ['DRAFT', 'PUBLISHED']
+        && request.resource.data.authorName is string
+        && request.resource.data.updatedAt == request.time
+        && (request.resource.data.status == 'DRAFT'
+          || (request.resource.data.publishedAt is timestamp
+            && request.resource.data.publishedAt <= request.time));
+      allow delete: if isAdmin();
+    }
+
     match /conversations/{conversationId} {
       allow get: if !exists(
           /databases/$(database)/documents/conversations/$(conversationId)

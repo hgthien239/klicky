@@ -50,11 +50,14 @@ export async function POST(request: Request) {
         { status: 401 },
       );
     }
+    const identity = (await identityResponse.json()) as {
+      users?: Array<{ email?: string; emailVerified?: boolean }>;
+    };
 
     const formData = await request.formData();
     const file = formData.get("file");
     const folderValue = formData.get("folder");
-    const allowedFolders = new Set(["profile", "portfolio", "reviews"]);
+    const allowedFolders = new Set(["profile", "portfolio", "reviews", "news"]);
     if (typeof folderValue !== "string" || !allowedFolders.has(folderValue)) {
       return NextResponse.json(
         { error: "Thư mục tải ảnh không hợp lệ." },
@@ -62,6 +65,17 @@ export async function POST(request: Request) {
       );
     }
     const folder = folderValue;
+    if (
+      folder === "news" &&
+      (identity.users?.[0]?.email?.trim().toLowerCase() !==
+        "hoangthienphan25@gmail.com" ||
+        identity.users?.[0]?.emailVerified !== true)
+    ) {
+      return NextResponse.json(
+        { error: "Chỉ quản trị viên mới được tải ảnh tin tức lên." },
+        { status: 403 },
+      );
+    }
 
     if (!(file instanceof File)) {
       return NextResponse.json(
