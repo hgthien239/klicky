@@ -12,14 +12,6 @@ const serviceOptions = [
   { value: "MAKEUP", label: "Makeup" },
   { value: "RETOUCH", label: "Retouch" },
 ];
-const districts = [
-  "Bình Thạnh",
-  "Quận 1",
-  "Quận 3",
-  "Phú Nhuận",
-  "Thủ Đức",
-  "Tân Bình",
-];
 export default function ExplorePage() {
   const [artists, setArtists] = useState<Artist[]>([]);
   const [loading, setLoading] = useState(true);
@@ -54,7 +46,11 @@ export default function ExplorePage() {
       const matchesStyle = styles.every((style) =>
         artist.styles.includes(style),
       );
-      const matchesDistrict = !district || artist.district === district;
+      const areaQuery = district.trim().toLocaleLowerCase("vi");
+      const artistArea = `${artist.district} ${artist.city}`.toLocaleLowerCase(
+        "vi",
+      );
+      const matchesDistrict = !areaQuery || artistArea.includes(areaQuery);
       const price = artist.startingPrice;
       const matchesBudget =
         !budget ||
@@ -164,16 +160,14 @@ export default function ExplorePage() {
             </div>
             <div className="filter-group">
               <h4>Khu vực</h4>
-              <select
+              <input
                 className="filter-select"
+                type="text"
                 value={district}
+                placeholder="Nhập khu vực..."
+                aria-label="Nhập khu vực freelancer"
                 onChange={(e) => setDistrict(e.target.value)}
-              >
-                <option value="">Tất cả khu vực</option>
-                {districts.map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
+              />
             </div>
             <div className="filter-group">
               <h4>Ngân sách</h4>

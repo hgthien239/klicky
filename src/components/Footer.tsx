@@ -6,7 +6,7 @@ export default function Footer() {
     <footer className="site-footer">
       <div className="footer-inner">
         <div className="footer-brand">
-          <Logo />
+          <Logo light />
           <p>Nền tảng kết nối khách hàng với các nghệ sĩ hình ảnh độc lập.</p>
           <div className="social-row">
             <a

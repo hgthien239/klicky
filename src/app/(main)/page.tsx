@@ -2,9 +2,9 @@ import Link from "next/link";
 import {
   ArrowUpRight,
   Camera,
-  Check,
   HeartHandshake,
   Image as ImageIcon,
+  MessageCircle,
 } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import FeaturedArtists from "@/components/FeaturedArtists";
@@ -74,15 +74,26 @@ export default function HomePage() {
               </div>
             </MotionReveal>
             <MotionReveal className="step-card" delay={0.08}>
-              <span className="step-number">02: ĐẶT LỊCH</span>
+              <span className="step-number">02: NHẮN TIN</span>
+              <h3>Trao đổi cùng nghệ sĩ</h3>
+              <p>
+                Nhắn tin trực tiếp để trao đổi nhu cầu và thống nhất các chi
+                tiết trước khi đặt lịch.
+              </p>
+              <div className="step-icon">
+                <MessageCircle size={20} />
+              </div>
+            </MotionReveal>
+            <MotionReveal className="step-card" delay={0.16}>
+              <span className="step-number">03: ĐẶT LỊCH</span>
               <h3>Đặt lịch rõ ràng</h3>
               <p>Chọn gói, ngày, khung giờ phù hợp và đặt cọc trước 30%.</p>
               <div className="step-icon">
                 <HeartHandshake size={20} />
               </div>
             </MotionReveal>
-            <MotionReveal className="step-card" delay={0.16}>
-              <span className="step-number">03: GẶP MẶT & LÀM VIỆC</span>
+            <MotionReveal className="step-card" delay={0.24}>
+              <span className="step-number">04: GẶP MẶT & LÀM VIỆC</span>
               <h3>Làm việc trực tiếp</h3>
               <p>Gặp gỡ nghệ sĩ và có một buổi làm việc tuyệt vời!</p>
               <div className="step-icon">
