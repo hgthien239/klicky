@@ -5,7 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, Check, Plus, Save, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { getArtistBySlug, saveArtistProfile } from "@/lib/data";
-import { seedArtists } from "@/lib/seedData";
 import { STYLE_OPTIONS } from "@/lib/options";
 import { formatPrice } from "@/lib/format";
 import ImageKitUpload from "@/components/ImageKitUpload";
@@ -45,10 +44,8 @@ export default function StudioPage() {
     else if (user && user.role !== "ARTIST") router.push("/dashboard");
     else if (user?.role === "ARTIST") {
       getArtistBySlug(user.uid).then((found) => {
-        const initial =
-          found ?? seedArtists.find((item) => item.uid === user.uid);
-        if (initial) {
-          setProfile(initial);
+        if (found) {
+          setProfile(found);
         } else {
           setProfile({
             uid: user.uid,

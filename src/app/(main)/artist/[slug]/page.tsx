@@ -17,6 +17,8 @@ import { formatPrice } from "@/lib/format";
 import type { Artist } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { useMessaging } from "@/context/MessagingContext";
+import ArtistReviews from "@/components/ArtistReviews";
+import ImageLightbox from "@/components/ImageLightbox";
 
 export default function ArtistPage() {
   const params = useParams<{ slug: string }>();
@@ -24,9 +26,14 @@ export default function ArtistPage() {
   const { user } = useAuth();
   const { openConversation } = useMessaging();
   const [artist, setArtist] = useState<Artist | null>(null);
+  const [reviewSummary, setReviewSummary] = useState<{
+    averageRating: number;
+    reviewCount: number;
+  } | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
   useEffect(() => {
+    setReviewSummary(null);
     if (params.slug)
       getArtistBySlug(params.slug).then((value) => setArtist(value ?? null));
   }, [params.slug]);
@@ -81,6 +88,8 @@ export default function ArtistPage() {
         })[service],
     )
     .join(" · ");
+  const displayedRating = reviewSummary?.averageRating ?? artist.ratingAvg;
+  const displayedReviewCount = reviewSummary?.reviewCount ?? artist.reviewCount;
   return (
     <>
       <section className="artist-cover">
@@ -91,7 +100,7 @@ export default function ArtistPage() {
           <div className="artist-cover-meta">
             <span>
               <Star size={14} fill="currentColor" color="#E9B458" />{" "}
-              {artist.ratingAvg.toFixed(1)} ({artist.reviewCount} đánh giá)
+              {displayedRating.toFixed(1)} ({displayedReviewCount} đánh giá)
             </span>
             <span>
               <MapPin size={14} /> {artist.district}, {artist.city}
@@ -152,10 +161,15 @@ export default function ArtistPage() {
             </h3>
             <div className="portfolio-grid">
               {artist.portfolio.map((item) => (
-                <div className="portfolio-item" key={item.id}>
-                  <img src={item.imageUrl} alt={item.title} />
+                <ImageLightbox
+                  className="portfolio-item"
+                  key={item.id}
+                  src={item.imageUrl}
+                  alt={item.title}
+                >
+                  <img src={item.imageUrl} alt="" />
                   <small>{item.title}</small>
-                </div>
+                </ImageLightbox>
               ))}
             </div>
           </section>
@@ -202,6 +216,10 @@ export default function ArtistPage() {
               </div>
             </section>
           )}
+          <ArtistReviews
+            artistId={artist.uid}
+            onStatsChange={setReviewSummary}
+          />
         </div>
         <aside className="artist-sidebar">
           <div className="artist-booking-card">
@@ -211,11 +229,10 @@ export default function ArtistPage() {
             </div>
             <button
               className="button button-primary button-full"
-              onClick={messageArtist}
-              disabled={chatBusy}
+              onClick={() => router.push(`/booking/${artist.slug}`)}
             >
-              Nhắn tin với {artist.stageName.split(" ").slice(-1)[0]}{" "}
-              <MessageCircle size={16} />
+              Đặt lịch với {artist.stageName.split(" ").slice(-1)[0]}{" "}
+              <ArrowUpRight size={16} />
             </button>
             <div className="booking-card-line">
               <CalendarDays size={16} /> Lịch nhận booking
@@ -227,10 +244,10 @@ export default function ArtistPage() {
               <MapPin size={16} /> {artist.district}, {artist.city}
             </div>
             <div className="booking-card-line">
-              <ShieldCheck size={16} /> Đặt cọc 30% qua VietQR
+              <ShieldCheck size={16} /> Đặt cọc 30%
             </div>
             <div className="booking-card-line">
-              <Clock3 size={16} /> Thời gian phản hồi trong 24 giờ
+              <Clock3 size={16} /> Phản hồi trong 12 giờ
             </div>
             <div style={{ display: "flex", gap: 9, marginTop: 16 }}>
               {artist.socialLinks?.instagram && (
@@ -256,8 +273,7 @@ export default function ArtistPage() {
             </div>
           </div>
           <div className="notice" style={{ marginTop: 13 }}>
-            <CheckCircle2 size={16} /> Thông tin giá được hiển thị trước khi xác
-            nhận đặt lịch.
+            <CheckCircle2 size={16} /> Xác nhận thông tin trước khi đặt lịch
           </div>
         </aside>
       </div>

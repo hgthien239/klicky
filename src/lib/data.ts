@@ -14,7 +14,6 @@ import {
 import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
 import { db, storage, isFirebaseConfigured } from "@/lib/firebase";
 import { demoStore } from "@/lib/demo-store";
-import { seedArtists } from "@/lib/seedData";
 import type {
   Artist,
   Booking,
@@ -50,18 +49,7 @@ export async function getArtists(): Promise<Artist[]> {
       return [];
     }
   }
-  const customArtists = demoStore.getCustomArtists();
-  const mergedSeeds = seedArtists.map((seed) =>
-    normalizeArtist(
-      customArtists.find((item) => item.uid === seed.uid) ?? seed,
-    ),
-  );
-  return [
-    ...mergedSeeds,
-    ...customArtists
-      .filter((item) => !seedArtists.some((seed) => seed.uid === item.uid))
-      .map(normalizeArtist),
-  ];
+  return demoStore.getCustomArtists().map(normalizeArtist);
 }
 export async function getArtistBySlug(
   slug: string,
@@ -85,16 +73,16 @@ export async function getArtistBySlug(
     }
     return undefined;
   }
-  const localArtists = [...demoStore.getCustomArtists(), ...seedArtists];
-  const seed = localArtists.find(
+  const localArtists = demoStore.getCustomArtists();
+  const artist = localArtists.find(
     (artist) => artist.slug === slug || artist.uid === slug,
   );
-  if (!seed) return undefined;
+  if (!artist) return undefined;
   const reserved = demoStore
     .getBookings()
     .filter(
       (booking) =>
-        booking.artistId === seed.uid &&
+        booking.artistId === artist.uid &&
         [
           "DEPOSIT_PAID",
           "PREVIEW_READY",
@@ -104,8 +92,8 @@ export async function getArtistBySlug(
     )
     .map((booking) => `${booking.bookingDate}_${booking.bookingSlot}`);
   return normalizeArtist({
-    ...seed,
-    bookedSlots: [...new Set([...seed.bookedSlots, ...reserved])],
+    ...artist,
+    bookedSlots: [...new Set([...artist.bookedSlots, ...reserved])],
   });
 }
 export async function createBooking(booking: Booking): Promise<void> {

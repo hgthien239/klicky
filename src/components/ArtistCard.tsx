@@ -1,14 +1,59 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ArrowUpRight, MapPin, Star } from "lucide-react";
+import { collection, onSnapshot, query, where } from "firebase/firestore";
 import type { Artist } from "@/types";
 import { formatPrice } from "@/lib/format";
+import { db } from "@/lib/firebase";
+
 export default function ArtistCard({
   artist,
   wide = false,
+  reviewStats,
 }: {
   artist: Artist;
   wide?: boolean;
+  reviewStats?: { ratingAvg: number; reviewCount: number };
 }) {
+  const [reviewSummary, setReviewSummary] = useState<{
+    ratingAvg: number;
+    reviewCount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (reviewStats || !db || artist.uid.startsWith("demo-")) {
+      setReviewSummary(null);
+      return;
+    }
+
+    const reviewsQuery = query(
+      collection(db, "reviews"),
+      where("artistId", "==", artist.uid),
+    );
+    return onSnapshot(
+      reviewsQuery,
+      (snapshot) => {
+        const ratings = snapshot.docs.map(
+          (review) => review.data().rating as number,
+        );
+        setReviewSummary({
+          ratingAvg: ratings.length
+            ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length
+            : 0,
+          reviewCount: ratings.length,
+        });
+      },
+      (error) => {
+        console.error(
+          "[Klicky Reviews] Không thể đồng bộ điểm artist card:",
+          error,
+        );
+      },
+    );
+  }, [artist.uid, reviewStats]);
+
   const cover =
     artist.coverUrl ||
     "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1200&auto=format&fit=crop&q=85";
@@ -46,8 +91,20 @@ export default function ArtistCard({
           </div>
           <div className="artist-rating">
             <Star size={14} fill="currentColor" />
-            <b>{artist.ratingAvg.toFixed(1)}</b>
-            <span>({artist.reviewCount})</span>
+            <b>
+              {(
+                reviewStats?.ratingAvg ??
+                reviewSummary?.ratingAvg ??
+                artist.ratingAvg
+              ).toFixed(1)}
+            </b>
+            <span>
+              (
+              {reviewStats?.reviewCount ??
+                reviewSummary?.reviewCount ??
+                artist.reviewCount}
+              )
+            </span>
           </div>
         </div>
         <div className="artist-location">

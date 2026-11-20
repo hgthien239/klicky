@@ -6,10 +6,8 @@ import {
   HeartHandshake,
   Image as ImageIcon,
 } from "lucide-react";
-import SearchBar from "@/components/SearchBar";
 import SectionHeading from "@/components/SectionHeading";
-import ArtistCard from "@/components/ArtistCard";
-import { seedArtists } from "@/lib/seedData";
+import FeaturedArtists from "@/components/FeaturedArtists";
 
 export default function HomePage() {
   return (
@@ -38,7 +36,7 @@ export default function HomePage() {
               </div>
               <div className="hero-image-small">
                 <img
-                  src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=700&auto=format&fit=crop&q=85"
+                  src="https://i.pinimg.com/736x/00/af/b5/00afb527bfd319c2360e0a4df964f88f.jpg"
                   alt="Beauty portrait"
                 />
               </div>
@@ -94,20 +92,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="section section-soft">
-        <div className="container">
-          <SectionHeading
-            eyebrow="Có thể bạn sẽ quan tâm"
-            title="Một vài nghệ sĩ đang được yêu thích trên Klicky"
-            link="/explore"
-          />
-          <div className="artist-grid">
-            {seedArtists.slice(0, 3).map((artist) => (
-              <ArtistCard key={artist.uid} artist={artist} />
-            ))}
-          </div>
-        </div>
-      </section>
+      <FeaturedArtists />
     </>
   );
 }

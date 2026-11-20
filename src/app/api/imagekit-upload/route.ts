@@ -54,7 +54,14 @@ export async function POST(request: Request) {
     const formData = await request.formData();
     const file = formData.get("file");
     const folderValue = formData.get("folder");
-    const folder = folderValue === "portfolio" ? "portfolio" : "profile";
+    const allowedFolders = new Set(["profile", "portfolio", "reviews"]);
+    if (typeof folderValue !== "string" || !allowedFolders.has(folderValue)) {
+      return NextResponse.json(
+        { error: "Thư mục tải ảnh không hợp lệ." },
+        { status: 400 },
+      );
+    }
+    const folder = folderValue;
 
     if (!(file instanceof File)) {
       return NextResponse.json(
