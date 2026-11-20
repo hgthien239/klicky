@@ -36,6 +36,7 @@ import { isAdminEmail } from "@/lib/roles";
 import { hasUncaptionedImages, sanitizeNewsHtml } from "@/lib/news-html";
 import { useAuth } from "@/context/AuthContext";
 import type { NewsArticle } from "@/lib/news-public";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 type AdminArticle = NewsArticle & { coverCaption: string };
 type ArticleStatus = "DRAFT" | "PUBLISHED";
@@ -99,6 +100,7 @@ export default function AdminNewsManager() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  useLoadingProgress(loading || loadingArticles || saving || uploading);
 
   const loadArticles = useCallback(async () => {
     if (!db) return;
@@ -382,7 +384,6 @@ export default function AdminNewsManager() {
         <div>
           <span className="eyebrow">ADMIN · KLICКY JOURNAL</span>
           <h1>Quản lý tin tức</h1>
-          <p>Tạo, chỉnh sửa và xuất bản bài viết.</p>
         </div>
         <button
           className="button button-primary"
@@ -398,9 +399,7 @@ export default function AdminNewsManager() {
           <h2>
             <Newspaper size={17} /> Bài viết ({articles.length})
           </h2>
-          {loadingArticles ? (
-            <p className="muted">Đang tải…</p>
-          ) : articles.length ? (
+          {loadingArticles ? null : articles.length ? (
             articles.map((article) => (
               <button
                 className={`admin-news-list-item ${article.id === articleId ? "active" : ""}`}
@@ -583,7 +582,7 @@ export default function AdminNewsManager() {
                   ) : (
                     <ImagePlus size={14} />
                   )}
-                  {uploading ? "Đang tải…" : "Chèn ảnh"}
+                  Chèn ảnh
                 </button>
               </div>
             )}
@@ -603,10 +602,6 @@ export default function AdminNewsManager() {
                 }))
               }
             />
-            <small>
-              Chọn đoạn văn bản rồi dùng thanh công cụ để định dạng. Mọi ảnh
-              trong bài cần có caption.
-            </small>
           </div>
 
           {error && (

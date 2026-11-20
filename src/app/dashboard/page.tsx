@@ -71,9 +71,14 @@ export default function DashboardPage() {
         </div>
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
           {isAdmin && (
-            <Link href="/admin" className="button button-secondary">
-              Quản lý freelancer
-            </Link>
+            <>
+              <Link href="/admin" className="button button-secondary">
+                Quản lý freelancer
+              </Link>
+              <Link href="/admin/news" className="button button-secondary">
+                Quản lý tin tức
+              </Link>
+            </>
           )}
           {isArtist && (
             <Link href="/studio" className="button button-secondary">

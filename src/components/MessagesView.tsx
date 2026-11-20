@@ -25,6 +25,7 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { useMessaging, type Conversation } from "@/context/MessagingContext";
 import { db } from "@/lib/firebase";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 type ChatMessage = {
   id: string;
@@ -73,6 +74,7 @@ export default function MessagesView({
   const [threadError, setThreadError] = useState("");
   const [threadLoading, setThreadLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  useLoadingProgress(inboxLoading || threadLoading || sending);
 
   const activeConversation = useMemo(
     () => conversations.find((item) => item.id === selectedConversationId),
@@ -237,9 +239,6 @@ export default function MessagesView({
             />
           </div>
           <div className="conversation-list">
-            {inboxLoading && (
-              <div className="messenger-list-state">Đang tải hộp thư…</div>
-            )}
             {inboxError && (
               <div className="messenger-list-state messenger-error">
                 {inboxError}
@@ -357,9 +356,6 @@ export default function MessagesView({
                         : "Khách hàng")}
                   </span>
                 </div>
-                {threadLoading && (
-                  <div className="thread-state">Đang tải tin nhắn…</div>
-                )}
                 {threadError && (
                   <div className="thread-error">{threadError}</div>
                 )}

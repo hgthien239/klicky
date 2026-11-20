@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getPublishedNewsArticle } from "@/lib/news-public";
-import { sanitizeNewsHtml } from "@/lib/news-html";
+import { prepareNewsArticleContent } from "@/lib/news-html";
+import NewsArticleToc from "@/components/NewsArticleToc";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,7 @@ export default async function NewsArticlePage({ params }: ArticlePageProps) {
     ? new Date(article.publishedAt).toISOString()
     : undefined;
   const articleUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.vn"}/news/${article.slug}`;
+  const articleContent = prepareNewsArticleContent(article.bodyHtml);
   const structuredData = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
@@ -66,36 +68,35 @@ export default async function NewsArticlePage({ params }: ArticlePageProps) {
 
   return (
     <article className="news-article-page">
+      {article.coverImage && (
+        <figure className="news-article-cover">
+          <img src={article.coverImage} alt={article.title} />
+        </figure>
+      )}
       <div className="container news-article-container">
         <Link href="/news" className="news-back-link">
           <ArrowLeft size={16} /> Tất cả tin tức
         </Link>
-        <header className="news-article-header">
-          <span className="eyebrow">KLICKY JOURNAL</span>
-          <h1>{article.title}</h1>
-          <p className="news-article-excerpt">{article.excerpt}</p>
-          <div className="news-article-byline">
-            <span>{article.authorName || "Klicky"}</span>
-            <span aria-hidden="true">·</span>
-            <time dateTime={publishedDate}>
-              {formatDate(article.publishedAt)}
-            </time>
-          </div>
-        </header>
-        {article.coverImage && (
-          <figure className="news-article-cover">
-            <img src={article.coverImage} alt={article.title} />
-            {article.coverCaption && (
-              <figcaption>{article.coverCaption}</figcaption>
-            )}
-          </figure>
-        )}
         <div
-          className="news-article-content"
-          dangerouslySetInnerHTML={{
-            __html: sanitizeNewsHtml(article.bodyHtml),
-          }}
-        />
+          className={`news-article-layout${articleContent.headings.length ? " has-toc" : ""}`}
+        >
+          <NewsArticleToc headings={articleContent.headings} />
+          <div className="news-article-main">
+            <header className="news-article-header">
+              <h1>{article.title}</h1>
+              <div className="news-article-byline">
+                <time dateTime={publishedDate}>
+                  {formatDate(article.publishedAt)}
+                </time>
+              </div>
+              <p className="news-article-excerpt">{article.excerpt}</p>
+            </header>
+            <div
+              className="news-article-content"
+              dangerouslySetInnerHTML={{ __html: articleContent.html }}
+            />
+          </div>
+        </div>
       </div>
       <script
         type="application/ld+json"

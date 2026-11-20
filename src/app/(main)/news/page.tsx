@@ -26,10 +26,7 @@ export default async function NewsPage() {
       <header className="news-hero">
         <div className="container">
           <span className="eyebrow">KLICKY JOURNAL</span>
-          <h1>Tin tức & cảm hứng</h1>
-          <p>
-            Những câu chuyện, góc nhìn và ý tưởng mới từ cộng đồng sáng tạo.
-          </p>
+          <h1>Tin tức & Cảm hứng</h1>
         </div>
       </header>
       <div className="container news-listing">
