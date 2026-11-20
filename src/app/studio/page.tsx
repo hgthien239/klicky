@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Check, Plus, Save, Trash2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { getArtistBySlug, saveArtistProfile } from "@/lib/data";
 import { STYLE_OPTIONS } from "@/lib/options";
 import { formatPrice } from "@/lib/format";
@@ -34,40 +35,44 @@ export default function StudioPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [profile, setProfile] = useState<Artist | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [portfolioTitle, setPortfolioTitle] = useState("");
   const [portfolioUrl, setPortfolioUrl] = useState("");
+  useLoadingProgress(loading || (user?.role === "ARTIST" && profileLoading));
   useEffect(() => {
     if (!loading && !user) router.push("/login");
     else if (user && user.role !== "ARTIST") router.push("/dashboard");
     else if (user?.role === "ARTIST") {
-      getArtistBySlug(user.uid).then((found) => {
-        if (found) {
-          setProfile(found);
-        } else {
-          setProfile({
-            uid: user.uid,
-            slug: slugify(user.fullName),
-            stageName: user.fullName,
-            avatarUrl: user.avatarUrl ?? "",
-            coverUrl: "",
-            bio: "",
-            city: user.city ?? "TP. Hồ Chí Minh",
-            district: user.district ?? "",
-            services: [],
-            styles: [],
-            startingPrice: 0,
-            ratingAvg: 0,
-            reviewCount: 0,
-            packages: [freshPackage],
-            addons: [],
-            portfolio: [],
-            bookedSlots: [],
-          });
-        }
-      });
+      void getArtistBySlug(user.uid)
+        .then((found) => {
+          if (found) {
+            setProfile(found);
+          } else {
+            setProfile({
+              uid: user.uid,
+              slug: slugify(user.fullName),
+              stageName: user.fullName,
+              avatarUrl: user.avatarUrl ?? "",
+              coverUrl: "",
+              bio: "",
+              city: user.city ?? "TP. Hồ Chí Minh",
+              district: user.district ?? "",
+              services: [],
+              styles: [],
+              startingPrice: 0,
+              ratingAvg: 0,
+              reviewCount: 0,
+              packages: [freshPackage],
+              addons: [],
+              portfolio: [],
+              bookedSlots: [],
+            });
+          }
+        })
+        .finally(() => setProfileLoading(false));
     }
   }, [loading, user, router]);
   const update = (patch: Partial<Artist>) =>
@@ -141,12 +146,7 @@ export default function StudioPage() {
       setSaving(false);
     }
   }
-  if (loading || !user || user.role !== "ARTIST" || !profile)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang tải studio...
-      </div>
-    );
+  if (loading || !user || user.role !== "ARTIST" || !profile) return null;
   return (
     <div className="container">
       <div className="onboarding-shell" style={{ maxWidth: 850 }}>

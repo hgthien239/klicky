@@ -1,10 +1,11 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { SlidersHorizontal, Search, X } from "lucide-react";
+import { ChevronDown, Search, SlidersHorizontal } from "lucide-react";
 import ArtistCard from "@/components/ArtistCard";
 import { getArtists } from "@/lib/data";
 import { STYLE_OPTIONS } from "@/lib/options";
 import type { Artist } from "@/types";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 const serviceOptions = [
   { value: "PHOTOGRAPHY", label: "Chụp ảnh" },
@@ -22,12 +23,14 @@ const districts = [
 export default function ExplorePage() {
   const [artists, setArtists] = useState<Artist[]>([]);
   const [loading, setLoading] = useState(true);
+  useLoadingProgress(loading);
   const [search, setSearch] = useState("");
   const [services, setServices] = useState<string[]>([]);
   const [styles, setStyles] = useState<string[]>([]);
   const [district, setDistrict] = useState("");
   const [budget, setBudget] = useState("");
   const [sort, setSort] = useState("recommended");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     setServices(params.getAll("service"));
@@ -91,7 +94,7 @@ export default function ExplorePage() {
         <h1>Tìm kiếm nghệ sĩ của bạn</h1>
       </div>
       <div className="explore-layout">
-        <aside className="filter-panel">
+        <aside className={`filter-panel${filtersOpen ? " filters-open" : ""}`}>
           <div className="filter-heading">
             <strong>
               <SlidersHorizontal
@@ -100,89 +103,99 @@ export default function ExplorePage() {
               />{" "}
               Bộ lọc
             </strong>
-            <button onClick={clearFilters}>Đặt lại</button>
-          </div>
-          <div className="filter-group">
-            <h4>Dịch vụ</h4>
-            <div className="filter-options">
-              {serviceOptions.map((option) => (
-                <label className="filter-check" key={option.value}>
-                  <input
-                    type="checkbox"
-                    checked={services.includes(option.value)}
-                    onChange={(event) =>
-                      setServices((current) =>
-                        event.target.checked
-                          ? [...current, option.value]
-                          : current.filter(
-                              (service) => service !== option.value,
-                            ),
-                      )
-                    }
-                  />
-                  {option.label}
-                </label>
-              ))}
+            <div className="filter-heading-actions">
+              <button onClick={clearFilters}>Đặt lại</button>
+              <button
+                type="button"
+                className="filter-toggle"
+                aria-label={filtersOpen ? "Thu gọn bộ lọc" : "Mở bộ lọc"}
+                aria-expanded={filtersOpen}
+                aria-controls="explore-filter-options"
+                onClick={() => setFiltersOpen((current) => !current)}
+              >
+                <ChevronDown size={18} />
+              </button>
             </div>
           </div>
-          <div className="filter-group">
-            <h4>Phong cách</h4>
-            <div className="filter-options">
-              {STYLE_OPTIONS.map((option) => (
-                <label className="filter-check" key={option}>
-                  <input
-                    type="checkbox"
-                    checked={styles.includes(option)}
-                    onChange={(event) =>
-                      setStyles((current) =>
-                        event.target.checked
-                          ? [...current, option]
-                          : current.filter((style) => style !== option),
-                      )
-                    }
-                  />
-                  {option}
-                </label>
-              ))}
+          <div className="filter-panel-content" id="explore-filter-options">
+            <div className="filter-group">
+              <h4>Dịch vụ</h4>
+              <div className="filter-options">
+                {serviceOptions.map((option) => (
+                  <label className="filter-check" key={option.value}>
+                    <input
+                      type="checkbox"
+                      checked={services.includes(option.value)}
+                      onChange={(event) =>
+                        setServices((current) =>
+                          event.target.checked
+                            ? [...current, option.value]
+                            : current.filter(
+                                (service) => service !== option.value,
+                              ),
+                        )
+                      }
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="filter-group">
-            <h4>Khu vực</h4>
-            <select
-              className="filter-select"
-              value={district}
-              onChange={(e) => setDistrict(e.target.value)}
-            >
-              <option value="">Tất cả khu vực</option>
-              {districts.map((item) => (
-                <option key={item}>{item}</option>
-              ))}
-            </select>
-          </div>
-          <div className="filter-group">
-            <h4>Ngân sách</h4>
-            <select
-              className="filter-select"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-            >
-              <option value="">Mọi mức giá</option>
-              <option value="under500">Dưới 500.000đ</option>
-              <option value="500-1500">500.000đ – 1,5tr</option>
-              <option value="1500-3000">1,5tr – 3tr</option>
-              <option value="over3000">Trên 3tr</option>
-            </select>
+            <div className="filter-group">
+              <h4>Phong cách</h4>
+              <div className="filter-options">
+                {STYLE_OPTIONS.map((option) => (
+                  <label className="filter-check" key={option}>
+                    <input
+                      type="checkbox"
+                      checked={styles.includes(option)}
+                      onChange={(event) =>
+                        setStyles((current) =>
+                          event.target.checked
+                            ? [...current, option]
+                            : current.filter((style) => style !== option),
+                        )
+                      }
+                    />
+                    {option}
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="filter-group">
+              <h4>Khu vực</h4>
+              <select
+                className="filter-select"
+                value={district}
+                onChange={(e) => setDistrict(e.target.value)}
+              >
+                <option value="">Tất cả khu vực</option>
+                {districts.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </div>
+            <div className="filter-group">
+              <h4>Ngân sách</h4>
+              <select
+                className="filter-select"
+                value={budget}
+                onChange={(e) => setBudget(e.target.value)}
+              >
+                <option value="">Mọi mức giá</option>
+                <option value="under500">Dưới 500.000đ</option>
+                <option value="500-1500">500.000đ – 1,5tr</option>
+                <option value="1500-3000">1,5tr – 3tr</option>
+                <option value="over3000">Trên 3tr</option>
+              </select>
+            </div>
           </div>
         </aside>
         <section>
           <div className="explore-results-head">
             <div>
               <h2>Freelancer</h2>
-              <p>
-                {loading
-                  ? "Đang tải danh sách..."
-                  : `${filtered.length} hồ sơ phù hợp`}
-              </p>
+              <p>{!loading && `${filtered.length} hồ sơ phù hợp`}</p>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <div className="search-field" style={{ padding: 0, width: 160 }}>
@@ -213,9 +226,7 @@ export default function ExplorePage() {
               </select>
             </div>
           </div>
-          {loading ? (
-            <div className="empty-state">Đang tải hồ sơ...</div>
-          ) : filtered.length ? (
+          {loading ? null : filtered.length ? (
             <div className="explore-grid">
               {filtered.map((artist) => (
                 <ArtistCard key={artist.uid} artist={artist} />

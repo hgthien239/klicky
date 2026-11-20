@@ -3,14 +3,16 @@ import "./globals.css";
 import Providers from "@/components/Providers";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import PageMotion from "@/components/PageMotion";
+import { LoadingProgressBar } from "@/context/LoadingProgressContext";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.vn",
+    process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky-marketplace.vercel.app",
   ),
   title: {
-    default: "Klicky — Creative services, considered.",
-    template: "%s — Klicky",
+    default: "Klicky - Sàn TMĐT Nhiếp Ảnh Trọn Gói",
+    template: "%s - Klicky",
   },
   description:
     "Đặt lịch chụp ảnh, makeup và retouch cùng freelancer sáng tạo trên Klicky.",
@@ -24,7 +26,8 @@ export default function RootLayout({
       <body>
         <Providers>
           <Navbar />
-          <main>{children}</main>
+          <LoadingProgressBar />
+          <PageMotion>{children}</PageMotion>
           <Footer />
         </Providers>
       </body>

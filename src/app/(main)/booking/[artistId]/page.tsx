@@ -11,6 +11,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import {
   getArtistBySlug,
   createBooking,
@@ -30,6 +31,7 @@ export default function BookingPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
   const [artist, setArtist] = useState<Artist | null>(null);
+  const [artistLoading, setArtistLoading] = useState(true);
   const [packageId, setPackageId] = useState("");
   const [addons, setAddons] = useState<string[]>([]);
   const [date, setDate] = useState(localDate(1));
@@ -41,14 +43,19 @@ export default function BookingPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [reported, setReported] = useState(false);
+  useLoadingProgress(authLoading || artistLoading);
   useEffect(() => {
-    if (params.artistId)
-      getArtistBySlug(params.artistId).then((value) => {
-        if (value) {
-          setArtist(value);
-          setPackageId(value.packages[0]?.id ?? "");
-        }
-      });
+    if (params.artistId) {
+      setArtistLoading(true);
+      void getArtistBySlug(params.artistId)
+        .then((value) => {
+          if (value) {
+            setArtist(value);
+            setPackageId(value.packages[0]?.id ?? "");
+          }
+        })
+        .finally(() => setArtistLoading(false));
+    }
   }, [params.artistId]);
   useEffect(() => {
     if (user?.phone) setPhone(user.phone);
@@ -127,12 +134,7 @@ export default function BookingPage() {
     await updateBookingStatus(booking.id, "DEPOSIT_REPORTED");
     setReported(true);
   }
-  if (!artist)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        <div className="empty-state">Đang tải thông tin freelancer...</div>
-      </div>
-    );
+  if (!artist) return <div className="container" aria-hidden="true" />;
   if (booking)
     return (
       <div className="container">

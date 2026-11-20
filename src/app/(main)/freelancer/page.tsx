@@ -89,7 +89,7 @@ export default function FreelancerPage() {
           </div>
           <div className="freelancer-hero-image">
             <img
-              src="https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=1200&auto=format&fit=crop&q=85"
+              src="https://i.pinimg.com/1200x/7c/6d/e8/7c6de8df82e49dc9e4d76f303a8081a6.jpg"
               alt="Nghệ sĩ sáng tạo đang làm việc"
             />
           </div>
@@ -173,54 +173,60 @@ export default function FreelancerPage() {
               />
             </div>
             <div className="form-field form-field-wide">
-              <label>Dịch vụ (có thể chọn nhiều)</label>
-              {[
-                ["PHOTOGRAPHY", "Chụp ảnh"],
-                ["MAKEUP", "Makeup"],
-                ["RETOUCH", "Retouch"],
-              ].map(([value, label]) => (
-                <label className="filter-check" key={value}>
-                  <input
-                    type="checkbox"
-                    checked={form.services.includes(label)}
-                    onChange={(event) => {
+              <label>Dịch vụ</label>
+              <div className="role-grid">
+                {[
+                  ["PHOTOGRAPHY", "Chụp ảnh"],
+                  ["MAKEUP", "Makeup"],
+                  ["RETOUCH", "Retouch"],
+                ].map(([value, label]) => (
+                  <button
+                    type="button"
+                    key={value}
+                    className={`role-card ${form.services.includes(label) ? "selected" : ""}`}
+                    aria-pressed={form.services.includes(label)}
+                    onClick={() => {
                       setForm((current) => ({
                         ...current,
-                        services: event.target.checked
-                          ? [...current.services, label]
-                          : current.services.filter(
+                        services: current.services.includes(label)
+                          ? current.services.filter(
                               (service) => service !== label,
-                            ),
+                            )
+                          : [...current.services, label],
                       }));
                       setStatus("");
                       setMessage("");
                     }}
-                  />
-                  {label}
-                </label>
-              ))}
+                  >
+                    <strong>{label}</strong>
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="form-field form-field-wide">
-              <label>Phong cách (có thể chọn nhiều)</label>
-              {STYLE_OPTIONS.map((style) => (
-                <label className="filter-check" key={style}>
-                  <input
-                    type="checkbox"
-                    checked={form.styles.includes(style)}
-                    onChange={(event) => {
+              <label>Phong cách</label>
+              <div className="style-choice-grid">
+                {STYLE_OPTIONS.map((style) => (
+                  <button
+                    type="button"
+                    key={style}
+                    className={`style-choice ${form.styles.includes(style) ? "selected" : ""}`}
+                    aria-pressed={form.styles.includes(style)}
+                    onClick={() => {
                       setForm((current) => ({
                         ...current,
-                        styles: event.target.checked
-                          ? [...current.styles, style]
-                          : current.styles.filter((item) => item !== style),
+                        styles: current.styles.includes(style)
+                          ? current.styles.filter((item) => item !== style)
+                          : [...current.styles, style],
                       }));
                       setStatus("");
                       setMessage("");
                     }}
-                  />
-                  {style}
-                </label>
-              ))}
+                  >
+                    <strong>{style}</strong>
+                  </button>
+                ))}
+              </div>
             </div>
             <div className="form-field">
               <label htmlFor="experience">Kinh nghiệm</label>

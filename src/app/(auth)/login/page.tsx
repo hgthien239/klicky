@@ -70,7 +70,7 @@ export default function LoginPage() {
     <div className="auth-layout">
       <div className="auth-visual">
         <img
-          src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=1200&auto=format&fit=crop&q=85"
+          src="https://i.pinimg.com/1200x/81/84/69/818469bc3ecbff80b4e3063601a5d689.jpg"
           alt="Portrait photography"
         />
         <div className="auth-visual-copy">

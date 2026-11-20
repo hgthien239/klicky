@@ -13,6 +13,7 @@ import {
 } from "firebase/auth";
 import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { db, getProvisioningAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/roles";
 import { STYLE_OPTIONS } from "@/lib/options";
@@ -104,19 +105,31 @@ export default function AdminPage() {
   const router = useRouter();
   const [form, setForm] = useState<FreelancerForm>(emptyForm);
   const [accounts, setAccounts] = useState<UserProfile[]>([]);
+  const [accountsLoading, setAccountsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  useLoadingProgress(
+    loading || (Boolean(user && isAdminEmail(user.email)) && accountsLoading),
+  );
 
   const loadAccounts = useCallback(async () => {
-    if (!db) return;
-    const snapshot = await getDocs(collection(db, "users"));
-    setAccounts(
-      snapshot.docs
-        .map((item) => item.data() as UserProfile)
-        .filter((profile) => profile.role === "ARTIST")
-        .sort((a, b) => a.fullName.localeCompare(b.fullName)),
-    );
+    if (!db) {
+      setAccountsLoading(false);
+      return;
+    }
+    setAccountsLoading(true);
+    try {
+      const snapshot = await getDocs(collection(db, "users"));
+      setAccounts(
+        snapshot.docs
+          .map((item) => item.data() as UserProfile)
+          .filter((profile) => profile.role === "ARTIST")
+          .sort((a, b) => a.fullName.localeCompare(b.fullName)),
+      );
+    } finally {
+      setAccountsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -307,11 +320,7 @@ export default function AdminPage() {
   }
 
   if (loading || !user || !isAdminEmail(user.email)) {
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang kiểm tra quyền quản trị...
-      </div>
-    );
+    return null;
   }
 
   return (

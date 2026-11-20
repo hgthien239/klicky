@@ -23,6 +23,7 @@ import {
 import { auth, db } from "@/lib/firebase";
 import { useAuth } from "@/context/AuthContext";
 import ImageLightbox from "@/components/ImageLightbox";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 const MAX_REVIEW_IMAGES = 5;
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
@@ -94,6 +95,7 @@ export default function ArtistReviews({
   const [uploadStatus, setUploadStatus] = useState("");
   const [formError, setFormError] = useState("");
   const [success, setSuccess] = useState("");
+  useLoadingProgress(loading);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const photosRef = useRef<ReviewPhoto[]>([]);
   photosRef.current = photos;
@@ -435,7 +437,6 @@ export default function ArtistReviews({
       )}
 
       <div className="review-list" aria-live="polite">
-        {loading && <div className="reviews-state">Đang tải đánh giá…</div>}
         {loadError && (
           <div className="reviews-state review-form-error">{loadError}</div>
         )}

@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import SectionHeading from "@/components/SectionHeading";
 import FeaturedArtists from "@/components/FeaturedArtists";
+import MotionReveal from "@/components/MotionReveal";
 
 export default function HomePage() {
   return (
@@ -15,7 +16,7 @@ export default function HomePage() {
       <section className="hero">
         <div className="container">
           <div className="hero-grid">
-            <div className="hero-copy">
+            <MotionReveal className="hero-copy">
               <h1>
                 Tìm kiếm nghệ sĩ
                 <br />
@@ -26,8 +27,8 @@ export default function HomePage() {
                   Tìm freelancer <ArrowUpRight size={17} />
                 </Link>
               </div>
-            </div>
-            <div className="hero-visual">
+            </MotionReveal>
+            <MotionReveal className="hero-visual" delay={0.12}>
               <div className="hero-image-main">
                 <img
                   src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1200&auto=format&fit=crop&q=90"
@@ -49,7 +50,7 @@ export default function HomePage() {
                 <br />
                 LIKE YOU
               </div>
-            </div>
+            </MotionReveal>
           </div>
         </div>
       </section>
@@ -61,7 +62,7 @@ export default function HomePage() {
             title="Quy trình tại Klicky"
           />
           <div className="step-grid">
-            <div className="step-card">
+            <MotionReveal className="step-card">
               <span className="step-number">01: TÌM KIẾM</span>
               <h3>Tìm đúng người</h3>
               <p>
@@ -71,23 +72,23 @@ export default function HomePage() {
               <div className="step-icon">
                 <Camera size={20} />
               </div>
-            </div>
-            <div className="step-card">
+            </MotionReveal>
+            <MotionReveal className="step-card" delay={0.08}>
               <span className="step-number">02: ĐẶT LỊCH</span>
               <h3>Đặt lịch rõ ràng</h3>
               <p>Chọn gói, ngày, khung giờ phù hợp và đặt cọc trước 30%.</p>
               <div className="step-icon">
                 <HeartHandshake size={20} />
               </div>
-            </div>
-            <div className="step-card">
+            </MotionReveal>
+            <MotionReveal className="step-card" delay={0.16}>
               <span className="step-number">03: GẶP MẶT & LÀM VIỆC</span>
               <h3>Làm việc trực tiếp</h3>
               <p>Gặp gỡ nghệ sĩ và có một buổi làm việc tuyệt vời!</p>
               <div className="step-icon">
                 <ImageIcon size={20} />
               </div>
-            </div>
+            </MotionReveal>
           </div>
         </div>
       </section>

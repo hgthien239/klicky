@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ArrowUpRight, MapPin, Star } from "lucide-react";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
+import { m, useReducedMotion } from "motion/react";
 import type { Artist } from "@/types";
 import { formatPrice } from "@/lib/format";
 import { db } from "@/lib/firebase";
@@ -17,6 +18,7 @@ export default function ArtistCard({
   wide?: boolean;
   reviewStats?: { ratingAvg: number; reviewCount: number };
 }) {
+  const reduceMotion = useReducedMotion();
   const [reviewSummary, setReviewSummary] = useState<{
     ratingAvg: number;
     reviewCount: number;
@@ -61,7 +63,13 @@ export default function ArtistCard({
     artist.avatarUrl ||
     "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=200&auto=format&fit=crop&q=80";
   return (
-    <article className={`artist-card ${wide ? "artist-card-wide" : ""}`}>
+    <m.article
+      className={`artist-card ${wide ? "artist-card-wide" : ""}`}
+      initial={reduceMotion ? false : { opacity: 0 }}
+      whileInView={reduceMotion ? undefined : { opacity: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{ duration: reduceMotion ? 0 : 0.4, ease: "easeOut" }}
+    >
       <Link href={`/artist/${artist.slug}`} className="artist-card-image">
         <img
           src={cover}
@@ -132,6 +140,6 @@ export default function ArtistCard({
           </Link>
         </div>
       </div>
-    </article>
+    </m.article>
   );
 }

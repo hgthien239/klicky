@@ -100,10 +100,13 @@ export default function AdminNewsManager() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  useLoadingProgress(loading || loadingArticles || saving || uploading);
+  useLoadingProgress(loading || loadingArticles);
 
   const loadArticles = useCallback(async () => {
-    if (!db) return;
+    if (!db) {
+      setLoadingArticles(false);
+      return;
+    }
     const snapshot = await getDocs(
       query(collection(db, "news"), orderBy("updatedAt", "desc")),
     );
@@ -371,11 +374,7 @@ export default function AdminNewsManager() {
   }
 
   if (loading || !user || !isAdminEmail(user.email)) {
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang kiểm tra quyền quản trị…
-      </div>
-    );
+    return null;
   }
 
   return (

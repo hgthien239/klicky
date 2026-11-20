@@ -17,6 +17,7 @@ import { formatPrice } from "@/lib/format";
 import type { Artist } from "@/types";
 import { useAuth } from "@/context/AuthContext";
 import { useMessaging } from "@/context/MessagingContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import ArtistReviews from "@/components/ArtistReviews";
 import ImageLightbox from "@/components/ImageLightbox";
 
@@ -26,16 +27,22 @@ export default function ArtistPage() {
   const { user } = useAuth();
   const { openConversation } = useMessaging();
   const [artist, setArtist] = useState<Artist | null>(null);
+  const [artistLoading, setArtistLoading] = useState(true);
   const [reviewSummary, setReviewSummary] = useState<{
     averageRating: number;
     reviewCount: number;
   } | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
+  useLoadingProgress(artistLoading);
   useEffect(() => {
     setReviewSummary(null);
-    if (params.slug)
-      getArtistBySlug(params.slug).then((value) => setArtist(value ?? null));
+    if (params.slug) {
+      setArtistLoading(true);
+      void getArtistBySlug(params.slug)
+        .then((value) => setArtist(value ?? null))
+        .finally(() => setArtistLoading(false));
+    }
   }, [params.slug]);
   async function messageArtist() {
     if (!artist) return;
@@ -66,12 +73,7 @@ export default function ArtistPage() {
       setChatBusy(false);
     }
   }
-  if (!artist)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        <div className="empty-state">Đang tải hồ sơ...</div>
-      </div>
-    );
+  if (!artist) return <div className="container" aria-hidden="true" />;
   const coverUrl =
     artist.coverUrl ||
     "https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1600&auto=format&fit=crop&q=85";

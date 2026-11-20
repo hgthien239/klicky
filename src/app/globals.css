@@ -146,6 +146,43 @@ div,
   -webkit-backdrop-filter: blur(18px);
   border-bottom: 1px solid color-mix(in srgb, var(--line) 76%, transparent);
 }
+.loading-progress {
+  position: sticky;
+  top: 78px;
+  z-index: 51;
+  height: 2px;
+  margin-bottom: -2px;
+  overflow: hidden;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--coral) 14%, transparent);
+  transition: opacity 0.15s ease;
+}
+.loading-progress.is-active {
+  visibility: visible;
+  opacity: 1;
+}
+.loading-progress span {
+  display: block;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--coral), var(--blush));
+  animation: loading-progress-run 1.15s ease-in-out infinite;
+}
+@keyframes loading-progress-run {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(310%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-progress span {
+    animation-duration: 2.4s;
+  }
+}
 .nav-shell {
   width: min(1320px, calc(100% - 56px));
   height: 100%;
@@ -1365,10 +1402,36 @@ div,
   justify-content: space-between;
   margin-bottom: 19px;
 }
+.filter-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.filter-toggle {
+  display: none;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+.filter-toggle svg {
+  transition: transform 0.2s ease;
+}
+.filter-panel.filters-open .filter-toggle svg {
+  transform: rotate(180deg);
+}
+.filter-panel-content {
+  display: block;
+}
 .filter-heading strong {
   font: 800 13px "Plus Jakarta Sans";
 }
-.filter-heading button {
+.filter-heading-actions > button:first-child {
   border: 0;
   background: transparent;
   color: var(--coral);
@@ -2920,6 +2983,12 @@ div,
   .artist-card-person {
     gap: 7px;
   }
+  .artist-cover-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+  }
+
   .artist-avatar {
     width: 34px;
     height: 34px;
@@ -3070,7 +3139,20 @@ div,
     padding: 15px;
   }
   .filter-heading {
-    margin-bottom: 12px;
+    margin-bottom: 0;
+  }
+  .filter-heading-actions {
+    gap: 6px;
+  }
+  .filter-toggle {
+    display: inline-flex;
+  }
+  .filter-panel-content {
+    display: none;
+    padding-top: 12px;
+  }
+  .filter-panel.filters-open .filter-panel-content {
+    display: block;
   }
   .filter-group {
     padding: 11px 0;

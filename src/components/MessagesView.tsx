@@ -74,7 +74,7 @@ export default function MessagesView({
   const [threadError, setThreadError] = useState("");
   const [threadLoading, setThreadLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
-  useLoadingProgress(inboxLoading || threadLoading || sending);
+  useLoadingProgress(inboxLoading || threadLoading);
 
   const activeConversation = useMemo(
     () => conversations.find((item) => item.id === selectedConversationId),
@@ -431,11 +431,9 @@ export default function MessagesView({
               <span className="messages-empty-icon">
                 <MessageCircle size={25} />
               </span>
-              <p>
-                {inboxLoading
-                  ? "Đang mở cuộc trò chuyện…"
-                  : inboxError || "Không tìm thấy cuộc trò chuyện này."}
-              </p>
+              {!inboxLoading && (
+                <p>{inboxError || "Không tìm thấy cuộc trò chuyện này."}</p>
+              )}
             </div>
           ) : (
             <div className="thread-placeholder">

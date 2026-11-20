@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { getBookingsForUser, updateBookingStatus } from "@/lib/data";
 import { isAdminEmail } from "@/lib/roles";
 import { formatDate, formatPrice, slotLabel, statusLabel } from "@/lib/format";
@@ -29,14 +30,21 @@ export default function DashboardPage() {
   const { user, loading } = useAuth();
   const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingsLoading, setBookingsLoading] = useState(false);
   const [busyId, setBusyId] = useState("");
   const isArtist = user?.role === "ARTIST";
   const isAdmin = isAdminEmail(user?.email);
+  useLoadingProgress(loading || bookingsLoading);
   const refresh = useCallback(async () => {
     if (!user) return;
-    setBookings(
-      await getBookingsForUser(user.uid, isArtist ? "ARTIST" : "CLIENT"),
-    );
+    setBookingsLoading(true);
+    try {
+      setBookings(
+        await getBookingsForUser(user.uid, isArtist ? "ARTIST" : "CLIENT"),
+      );
+    } finally {
+      setBookingsLoading(false);
+    }
   }, [user, isArtist]);
   useEffect(() => {
     if (!loading && !user) router.push("/login");
@@ -51,12 +59,7 @@ export default function DashboardPage() {
       setBusyId("");
     }
   }
-  if (loading || !user)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang tải...
-      </div>
-    );
+  if (loading || !user) return null;
   const pending = bookings.filter(
     (item) => !["COMPLETED", "CANCELLED"].includes(item.status),
   ).length;

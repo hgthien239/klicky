@@ -3,10 +3,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Camera, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 export default function OnboardingPage() {
   const router = useRouter();
   const { user, loading, updateUserProfile } = useAuth();
+  useLoadingProgress(loading);
   const [phone, setPhone] = useState(user?.phone ?? "");
   const [city, setCity] = useState("TP. Hồ Chí Minh");
   const [district, setDistrict] = useState("Bình Thạnh");
@@ -45,12 +47,7 @@ export default function OnboardingPage() {
       setBusy(false);
     }
   }
-  if (loading)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang tải...
-      </div>
-    );
+  if (loading) return <div className="container" aria-hidden="true" />;
   if (!user)
     return (
       <div className="container" style={{ padding: "100px 0" }}>

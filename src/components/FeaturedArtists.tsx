@@ -7,6 +7,7 @@ import SectionHeading from "@/components/SectionHeading";
 import { getArtists } from "@/lib/data";
 import { db } from "@/lib/firebase";
 import type { Artist } from "@/types";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 
 type FeaturedArtist = {
   artist: Artist;
@@ -18,6 +19,7 @@ export default function FeaturedArtists() {
   const [artists, setArtists] = useState<FeaturedArtist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  useLoadingProgress(loading);
 
   useEffect(() => {
     let active = true;
@@ -110,11 +112,7 @@ export default function FeaturedArtists() {
           title="Một vài nghệ sĩ đang được yêu thích trên Klicky"
           link="/explore"
         />
-        {loading ? (
-          <div className="featured-artists-state">
-            Đang tải nghệ sĩ nổi bật…
-          </div>
-        ) : error ? (
+        {loading ? null : error ? (
           <div className="featured-artists-state">{error}</div>
         ) : artists.length ? (
           <div className="artist-grid">

@@ -14,6 +14,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import {
   getBookingById,
   updateBookingStatus,
@@ -29,11 +30,13 @@ export default function WorkspacePage() {
   const router = useRouter();
   const { user, loading } = useAuth();
   const [booking, setBooking] = useState<Booking | null>(null);
+  const [bookingLoading, setBookingLoading] = useState(true);
   const [retouchNotes, setRetouchNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [showBalanceQR, setShowBalanceQR] = useState(false);
+  useLoadingProgress(loading || bookingLoading);
   const isArtist = Boolean(user && booking && user.uid === booking.artistId);
   const canAccess = Boolean(
     user &&
@@ -41,10 +44,18 @@ export default function WorkspacePage() {
     (user.uid === booking.clientId || user.uid === booking.artistId),
   );
   const refresh = useCallback(async () => {
-    if (!params.bookingId) return;
-    const value = await getBookingById(params.bookingId);
-    setBooking(value);
-    setRetouchNotes(value?.workspace.retouchNotes ?? "");
+    if (!params.bookingId) {
+      setBookingLoading(false);
+      return;
+    }
+    setBookingLoading(true);
+    try {
+      const value = await getBookingById(params.bookingId);
+      setBooking(value);
+      setRetouchNotes(value?.workspace.retouchNotes ?? "");
+    } finally {
+      setBookingLoading(false);
+    }
   }, [params.bookingId]);
   useEffect(() => {
     if (!loading && !user) router.push("/login");
@@ -146,12 +157,7 @@ export default function WorkspacePage() {
       setBusy(false);
     }
   }
-  if (loading || !user || !booking)
-    return (
-      <div className="container" style={{ padding: "100px 0" }}>
-        Đang tải workspace...
-      </div>
-    );
+  if (loading || !user || !booking) return null;
   if (!canAccess)
     return (
       <div className="container" style={{ padding: "100px 0" }}>
