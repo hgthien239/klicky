@@ -7,14 +7,43 @@ import PageMotion from "@/components/PageMotion";
 import { LoadingProgressBar } from "@/context/LoadingProgressContext";
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://klicky.online"),
+  metadataBase: new URL(
+    (process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.online").replace(
+      /\/+$/,
+      "",
+    ),
+  ),
   title: {
-    default: "Klicky - Sàn TMĐT Nhiếp Ảnh Trọn Gói",
-    template: "%s - Klicky",
+    default: "Klicky | Đặt lịch Photographer, Makeup & Retouch",
+    template: "%s | Klicky",
   },
   description:
-    "Đặt lịch chụp ảnh, makeup và retouch cùng freelancer sáng tạo trên Klicky.",
-  icons: { icon: "/assets/klicky-mark.webp" },
+    "Khám phá photographer, makeup artist và retoucher tại Việt Nam. Xem portfolio, so sánh dịch vụ và đặt lịch sáng tạo dễ dàng trên Klicky.",
+  applicationName: "Klicky",
+  creator: "Klicky",
+  publisher: "Klicky",
+  category: "photography",
+  icons: {
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/assets/klicky-mark.webp", type: "image/webp" },
+    ],
+    shortcut: "/favicon.svg",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Klicky",
+    locale: "vi_VN",
+    title: "Klicky | Đặt lịch Photographer, Makeup & Retouch",
+    description:
+      "Khám phá photographer, makeup artist và retoucher tại Việt Nam. Xem portfolio và đặt lịch sáng tạo dễ dàng.",
+  },
+  twitter: {
+    card: "summary",
+    title: "Klicky | Đặt lịch Photographer, Makeup & Retouch",
+    description:
+      "Khám phá photographer, makeup artist và retoucher tại Việt Nam trên Klicky.",
+  },
 };
 export default function RootLayout({
   children,

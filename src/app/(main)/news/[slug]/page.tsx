@@ -23,7 +23,11 @@ export async function generateMetadata({
   params,
 }: ArticlePageProps): Promise<Metadata> {
   const article = await getPublishedNewsArticle(params.slug);
-  if (!article) return { title: "Không tìm thấy bài viết" };
+  if (!article)
+    return {
+      title: "Không tìm thấy bài viết",
+      robots: { index: false, follow: false },
+    };
   return {
     title: article.title,
     description: article.excerpt,
@@ -37,6 +41,12 @@ export async function generateMetadata({
       images: article.coverImage
         ? [{ url: article.coverImage, alt: article.title }]
         : [],
+    },
+    twitter: {
+      card: article.coverImage ? "summary_large_image" : "summary",
+      title: article.title,
+      description: article.excerpt,
+      images: article.coverImage ? [article.coverImage] : [],
     },
   };
 }

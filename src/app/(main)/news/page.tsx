@@ -4,10 +4,16 @@ import { ArrowUpRight, Newspaper } from "lucide-react";
 import { getPublishedNews } from "@/lib/news-public";
 
 export const metadata: Metadata = {
-  title: "Tin tức",
+  title: "Tin tức & Cảm hứng sáng tạo",
   description:
     "Cập nhật câu chuyện, cảm hứng và kiến thức mới nhất từ cộng đồng sáng tạo Klicky.",
   alternates: { canonical: "/news" },
+  openGraph: {
+    title: "Tin tức & Cảm hứng sáng tạo | Klicky",
+    description:
+      "Cập nhật câu chuyện, cảm hứng và kiến thức từ cộng đồng sáng tạo Klicky.",
+    url: "/news",
+  },
 };
 
 function formatDate(value: string | null) {

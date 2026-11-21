@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import {
   ArrowUpRight,
@@ -9,6 +10,19 @@ import {
 import SectionHeading from "@/components/SectionHeading";
 import FeaturedArtists from "@/components/FeaturedArtists";
 import MotionReveal from "@/components/MotionReveal";
+
+export const metadata: Metadata = {
+  title: "Đặt lịch Photographer, Makeup & Retouch tại Việt Nam",
+  description:
+    "Tìm photographer, makeup artist và retoucher phù hợp với phong cách, khu vực và ngân sách của bạn. Xem portfolio và đặt lịch trên Klicky.",
+  alternates: { canonical: "/" },
+  openGraph: {
+    title: "Đặt lịch Photographer, Makeup & Retouch tại Việt Nam | Klicky",
+    description:
+      "Tìm nghệ sĩ sáng tạo phù hợp, xem portfolio và đặt lịch dịch vụ chụp ảnh, makeup, retouch trên Klicky.",
+    url: "/",
+  },
+};
 
 export default function HomePage() {
   return (
