@@ -7,9 +7,7 @@ import PageMotion from "@/components/PageMotion";
 import { LoadingProgressBar } from "@/context/LoadingProgressContext";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky-marketplace.vercel.app",
-  ),
+  metadataBase: new URL("https://klicky.online"),
   title: {
     default: "Klicky - Sàn TMĐT Nhiếp Ảnh Trọn Gói",
     template: "%s - Klicky",
