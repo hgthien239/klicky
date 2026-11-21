@@ -47,7 +47,7 @@ export default async function NewsArticlePage({ params }: ArticlePageProps) {
   const publishedDate = article.publishedAt
     ? new Date(article.publishedAt).toISOString()
     : undefined;
-  const articleUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.vn"}/news/${article.slug}`;
+  const articleUrl = `${process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.online"}/news/${article.slug}`;
   const articleContent = prepareNewsArticleContent(article.bodyHtml);
   const structuredData = {
     "@context": "https://schema.org",
@@ -61,7 +61,7 @@ export default async function NewsArticlePage({ params }: ArticlePageProps) {
     publisher: {
       "@type": "Organization",
       name: "Klicky",
-      url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.vn",
+      url: process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.online",
     },
     mainEntityOfPage: articleUrl,
   };

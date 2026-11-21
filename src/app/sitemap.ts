@@ -4,7 +4,7 @@ import { getPublishedNews } from "@/lib/news-public";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.vn";
+  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://klicky.online";
   const articles = await getPublishedNews();
   return [
     { url: baseUrl, changeFrequency: "daily", priority: 1 },
