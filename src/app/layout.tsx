@@ -24,11 +24,8 @@ export const metadata: Metadata = {
   publisher: "Klicky",
   category: "photography",
   icons: {
-    icon: [
-      { url: "/favicon.svg", type: "image/svg+xml" },
-      { url: "/assets/klicky-mark.webp", type: "image/webp" },
-    ],
-    shortcut: "/favicon.svg",
+    icon: [{ url: "/assets/klicky-mark.webp", type: "image/webp" }],
+    shortcut: "/assets/klicky-mark.webp",
   },
   openGraph: {
     type: "website",
