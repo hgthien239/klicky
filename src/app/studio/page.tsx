@@ -9,6 +9,7 @@ import { getArtistBySlug, saveArtistProfile } from "@/lib/data";
 import { STYLE_OPTIONS } from "@/lib/options";
 import { formatPrice } from "@/lib/format";
 import ImageKitUpload from "@/components/ImageKitUpload";
+import AvailabilityEditor from "@/components/AvailabilityEditor";
 import type { Artist, PackageItem, ServiceType } from "@/types";
 
 const services: { value: ServiceType; label: string }[] = [
@@ -69,6 +70,12 @@ export default function StudioPage() {
               addons: [],
               portfolio: [],
               bookedSlots: [],
+              availability: {
+                weekdays: [],
+                startTime: "09:00",
+                endTime: "17:00",
+                slotDurationMinutes: 60,
+              },
             });
           }
         })
@@ -128,6 +135,14 @@ export default function StudioPage() {
     setSaving(true);
     setMessage("");
     setError("");
+    if (
+      profile.availability &&
+      profile.availability.endTime <= profile.availability.startTime
+    ) {
+      setError("Giờ kết thúc lịch trống cần sau giờ bắt đầu.");
+      setSaving(false);
+      return;
+    }
     try {
       const next = {
         ...profile,
@@ -231,11 +246,10 @@ export default function StudioPage() {
                 </div>
               </div>
               <div className="form-field full">
-                <label>Thời gian nhận booking</label>
-                <textarea
-                  value={profile.availability ?? ""}
-                  onChange={(e) => update({ availability: e.target.value })}
-                  placeholder="Thứ 2 – Thứ 6: 08:00 – 19:00"
+                <label>Lịch trống</label>
+                <AvailabilityEditor
+                  value={profile.availability}
+                  onChange={(availability) => update({ availability })}
                 />
               </div>
             </div>

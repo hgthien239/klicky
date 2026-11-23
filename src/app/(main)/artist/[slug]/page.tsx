@@ -12,7 +12,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
-import { getArtistBySlug } from "@/lib/data";
+import { getArtistBySlug, subscribeArtistBySlug } from "@/lib/data";
 import { formatPrice } from "@/lib/format";
 import type { Artist } from "@/types";
 import { useAuth } from "@/context/AuthContext";
@@ -20,6 +20,7 @@ import { useMessaging } from "@/context/MessagingContext";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import ArtistReviews from "@/components/ArtistReviews";
 import ImageLightbox from "@/components/ImageLightbox";
+import ArtistAvailabilityModal from "@/components/ArtistAvailabilityModal";
 
 export default function ArtistPage() {
   const params = useParams<{ slug: string }>();
@@ -34,6 +35,7 @@ export default function ArtistPage() {
   } | null>(null);
   const [chatBusy, setChatBusy] = useState(false);
   const [chatError, setChatError] = useState("");
+  const [availabilityOpen, setAvailabilityOpen] = useState(false);
   useLoadingProgress(artistLoading);
   useEffect(() => {
     setReviewSummary(null);
@@ -42,6 +44,9 @@ export default function ArtistPage() {
       void getArtistBySlug(params.slug)
         .then((value) => setArtist(value ?? null))
         .finally(() => setArtistLoading(false));
+      return subscribeArtistBySlug(params.slug, (value) => {
+        if (value) setArtist(value);
+      });
     }
   }, [params.slug]);
   async function messageArtist() {
@@ -136,13 +141,17 @@ export default function ArtistPage() {
             <h3>Phong cách</h3>
             <div className="tag-row">
               {artist.styles.map((style) => (
-                <span
-                  className="style-tag"
+                <button
+                  type="button"
+                  className="style-tag artist-style-link"
                   style={{ fontSize: 10, padding: "7px 12px" }}
                   key={style}
+                  onClick={() =>
+                    router.push(`/explore?style=${encodeURIComponent(style)}`)
+                  }
                 >
                   {style}
-                </span>
+                </button>
               ))}
             </div>
           </section>
@@ -236,12 +245,13 @@ export default function ArtistPage() {
               Đặt lịch với {artist.stageName.split(" ").slice(-1)[0]}{" "}
               <ArrowUpRight size={16} />
             </button>
-            <div className="booking-card-line">
+            <button
+              type="button"
+              className="booking-card-line availability-calendar-trigger"
+              onClick={() => setAvailabilityOpen(true)}
+            >
               <CalendarDays size={16} /> Lịch nhận booking
-            </div>
-            <div className="availability-note">
-              {artist.availability ?? "Liên hệ để kiểm tra lịch trống."}
-            </div>
+            </button>
             <div className="booking-card-line">
               <MapPin size={16} /> {artist.district}, {artist.city}
             </div>
@@ -251,34 +261,23 @@ export default function ArtistPage() {
             <div className="booking-card-line">
               <Clock3 size={16} /> Phản hồi trong 12 giờ
             </div>
-            <div style={{ display: "flex", gap: 9, marginTop: 16 }}>
-              {artist.socialLinks?.instagram && (
-                <a
-                  className="button button-secondary button-small"
-                  href={artist.socialLinks.instagram}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Instagram <ArrowUpRight size={13} />
-                </a>
-              )}
-              {artist.socialLinks?.facebook && (
-                <a
-                  className="button button-secondary button-small"
-                  href={artist.socialLinks.facebook}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Facebook <ArrowUpRight size={13} />
-                </a>
-              )}
-            </div>
           </div>
           <div className="notice" style={{ marginTop: 13 }}>
             <CheckCircle2 size={16} /> Xác nhận thông tin trước khi đặt lịch
           </div>
         </aside>
       </div>
+      {availabilityOpen && (
+        <ArtistAvailabilityModal
+          artist={artist}
+          onClose={() => setAvailabilityOpen(false)}
+          onBook={(date, slot) =>
+            router.push(
+              `/booking/${artist.slug}?date=${date}&slot=${encodeURIComponent(slot)}`,
+            )
+          }
+        />
+      )}
     </>
   );
 }

@@ -65,30 +65,36 @@ service cloud.firestore {
         && isClientAccount(request.auth.uid)
         && request.resource.data.artistId is string
         && isArtistAccount(request.resource.data.artistId)
-        && request.resource.data.status == 'PENDING_DEPOSIT'
+        && request.resource.data.status == 'DEPOSIT_PAID'
         && request.resource.data.totalAmount is number
         && request.resource.data.depositAmount is number
         && request.resource.data.remainingAmount is number;
       allow get, list: if isBookingParty(resource.data);
-      allow update: if isBookingParty(resource.data)
-        && request.resource.data.clientId == resource.data.clientId
-        && request.resource.data.artistId == resource.data.artistId
-        && request.resource.data.orderCode == resource.data.orderCode
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'workspace'])
-        && (
-          (request.auth.uid == resource.data.clientId && isClientAccount(request.auth.uid) && (
-            (request.resource.data.status == 'DEPOSIT_REPORTED' && resource.data.status == 'PENDING_DEPOSIT' && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles) ||
-            (request.resource.data.status == 'BALANCE_REPORTED' && resource.data.status == 'PREVIEW_READY' && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles) ||
-            (request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workspace']) && request.resource.data.workspace.previewFiles == resource.data.workspace.previewFiles && request.resource.data.workspace.finalFiles == resource.data.workspace.finalFiles)
-          )) ||
-          (request.auth.uid == resource.data.artistId && isArtistAccount(request.auth.uid) && (
-            (request.resource.data.status == 'DEPOSIT_PAID' && resource.data.status == 'DEPOSIT_REPORTED' && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
-            (request.resource.data.status == 'PREVIEW_READY' && resource.data.status in ['DEPOSIT_PAID', 'PREVIEW_READY'] && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
-            (request.resource.data.status == 'COMPLETED' && resource.data.status == 'BALANCE_REPORTED' && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles) ||
-            (request.resource.data.status == resource.data.status && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['workspace']) && request.resource.data.workspace.rawFiles == resource.data.workspace.rawFiles)
-          ))
-        );
+      allow update: if false;
       allow delete: if false;
+    }
+
+    match /slotReservations/{reservationId} {
+      allow read: if true;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly([
+          'bookingId', 'artistId', 'clientId', 'bookingDate', 'bookingSlot', 'createdAt'
+        ])
+        && request.resource.data.bookingId is string
+        && request.resource.data.clientId == request.auth.uid
+        && request.resource.data.artistId is string
+        && request.resource.data.bookingDate is string
+        && request.resource.data.bookingSlot is string
+        && reservationId == request.resource.data.artistId + '_'
+          + request.resource.data.bookingDate + '_'
+          + request.resource.data.bookingSlot
+        && existsAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId))
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.clientId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.artistId == request.resource.data.artistId
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.bookingDate == request.resource.data.bookingDate
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.bookingSlot == request.resource.data.bookingSlot
+        && getAfter(/databases/$(database)/documents/bookings/$(request.resource.data.bookingId)).data.status == 'DEPOSIT_PAID';
+      allow update, delete: if false;
     }
 
     match /reviews/{reviewId} {

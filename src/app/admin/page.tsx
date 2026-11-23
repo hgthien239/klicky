@@ -46,7 +46,6 @@ type FreelancerForm = {
   district: string;
   bio: string;
   styles: string[];
-  availability: string;
   services: ServiceType[];
   startingPrice: number;
   facebook: string;
@@ -71,7 +70,6 @@ function emptyForm(): FreelancerForm {
     district: "",
     bio: "",
     styles: [],
-    availability: "",
     services: [],
     startingPrice: 0,
     facebook: "",
@@ -261,7 +259,12 @@ export default function AdminPage() {
         addons: form.addons,
         portfolio: form.portfolio,
         bookedSlots: [],
-        availability: form.availability.trim(),
+        availability: {
+          weekdays: [],
+          startTime: "09:00",
+          endTime: "17:00",
+          slotDurationMinutes: 60,
+        },
         socialLinks: {
           facebook: form.facebook.trim(),
           instagram: form.instagram.trim(),
@@ -478,14 +481,6 @@ export default function AdminPage() {
                   </button>
                 ))}
               </div>
-            </div>
-            <div className="form-field full">
-              <label>Thời gian nhận booking</label>
-              <textarea
-                value={form.availability}
-                onChange={(event) => update("availability", event.target.value)}
-                placeholder="Thứ 2 – Thứ 6: 08:00 – 19:00"
-              />
             </div>
           </div>
           <label>Dịch vụ</label>

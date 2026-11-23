@@ -8,7 +8,13 @@ export type BookingStatus =
   | "BALANCE_REPORTED"
   | "COMPLETED"
   | "CANCELLED";
-export type BookingSlot = "MORNING" | "AFTERNOON" | "EVENING";
+export type BookingSlot = string;
+export interface WeeklyAvailability {
+  weekdays: number[];
+  startTime: string;
+  endTime: string;
+  slotDurationMinutes: number;
+}
 
 export interface UserProfile {
   uid: string;
@@ -59,7 +65,7 @@ export interface Artist {
   portfolio: PortfolioItem[];
   bookedSlots: string[];
   socialLinks?: { facebook?: string; instagram?: string; zalo?: string };
-  availability?: string;
+  availability?: WeeklyAvailability;
   roleLabel?: string;
 }
 export interface Booking {
@@ -71,6 +77,7 @@ export interface Booking {
   artistId: string;
   artistName: string;
   artistSlug: string;
+  artistAvatarUrl?: string;
   packageSelected: PackageItem;
   addonsSelected: AddonItem[];
   bookingDate: string;
@@ -82,10 +89,4 @@ export interface Booking {
   remainingAmount: number;
   status: BookingStatus;
   createdAt: string;
-  workspace: {
-    rawFiles: string[];
-    retouchNotes: string;
-    previewFiles: string[];
-    finalFiles: string[];
-  };
 }

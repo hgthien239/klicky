@@ -2,29 +2,32 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  ArrowLeft,
-  CalendarDays,
-  Check,
-  Clock3,
-  MapPin,
-  ShieldCheck,
-} from "lucide-react";
+import { ArrowLeft, Clock3, MapPin, ShieldCheck } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import {
   getArtistBySlug,
+  subscribeArtistBySlug,
   createBooking,
-  updateBookingStatus,
 } from "@/lib/data";
-import { formatDate, formatPrice, slotLabel } from "@/lib/format";
+import { formatPrice } from "@/lib/format";
 import type { Artist, Booking, BookingSlot } from "@/types";
-import VietQRBox from "@/components/VietQRBox";
+import AvailabilityCalendarPicker from "@/components/AvailabilityCalendarPicker";
+import { getOpenSlots, localDateKey } from "@/lib/availability";
 
 function localDate(days = 0) {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+function firstOpenDate(artist: Artist) {
+  for (let offset = 0; offset < 180; offset += 1) {
+    const date = new Date();
+    date.setDate(date.getDate() + offset);
+    const key = localDateKey(date);
+    if (getOpenSlots(artist, key).length) return key;
+  }
+  return "";
 }
 export default function BookingPage() {
   const params = useParams<{ artistId: string }>();
@@ -34,15 +37,13 @@ export default function BookingPage() {
   const [artistLoading, setArtistLoading] = useState(true);
   const [packageId, setPackageId] = useState("");
   const [addons, setAddons] = useState<string[]>([]);
-  const [date, setDate] = useState(localDate(1));
-  const [slot, setSlot] = useState<BookingSlot>("MORNING");
+  const [date, setDate] = useState("");
+  const [slot, setSlot] = useState<BookingSlot>("");
   const [location, setLocation] = useState("");
   const [phone, setPhone] = useState("");
   const [note, setNote] = useState("");
-  const [booking, setBooking] = useState<Booking | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const [reported, setReported] = useState(false);
   useLoadingProgress(authLoading || artistLoading);
   useEffect(() => {
     if (params.artistId) {
@@ -52,9 +53,31 @@ export default function BookingPage() {
           if (value) {
             setArtist(value);
             setPackageId(value.packages[0]?.id ?? "");
+            const searchParams = new URLSearchParams(window.location.search);
+            const requestedDate = searchParams.get("date") ?? "";
+            const chosenDate = getOpenSlots(value, requestedDate).length
+              ? requestedDate
+              : firstOpenDate(value);
+            setDate(chosenDate);
+            const requestedSlot = searchParams.get("slot") ?? "";
+            const chosenSlots = getOpenSlots(value, chosenDate);
+            setSlot(
+              chosenSlots.includes(requestedSlot)
+                ? requestedSlot
+                : (chosenSlots[0] ?? ""),
+            );
           }
         })
         .finally(() => setArtistLoading(false));
+      return subscribeArtistBySlug(params.artistId, (value) => {
+        if (!value) return;
+        setArtist(value);
+        setDate((current) => {
+          return getOpenSlots(value, current).length
+            ? current
+            : firstOpenDate(value);
+        });
+      });
     }
   }, [params.artistId]);
   useEffect(() => {
@@ -69,10 +92,11 @@ export default function BookingPage() {
     (selectedPackage?.price ?? 0) +
     selectedAddons.reduce((sum, item) => sum + item.price, 0);
   const deposit = Math.round(total * 0.3);
-  const slots: BookingSlot[] = ["MORNING", "AFTERNOON", "EVENING"];
-  const isBusy = (candidate: BookingSlot) =>
-    Boolean(artist?.bookedSlots.includes(`${date}_${candidate}`));
+  const availableSlots = artist && date ? getOpenSlots(artist, date) : [];
   const validDate = date >= localDate(0);
+  useEffect(() => {
+    if (!availableSlots.includes(slot)) setSlot(availableSlots[0] ?? "");
+  }, [availableSlots.join(","), date]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
@@ -82,7 +106,12 @@ export default function BookingPage() {
       );
       return;
     }
-    if (!artist || !selectedPackage || !validDate || isBusy(slot)) {
+    if (
+      !artist ||
+      !selectedPackage ||
+      !validDate ||
+      !availableSlots.includes(slot)
+    ) {
       setError("Kiểm tra lại gói dịch vụ, ngày và khung giờ đã chọn.");
       return;
     }
@@ -103,6 +132,7 @@ export default function BookingPage() {
         artistId: artist.uid,
         artistName: artist.stageName,
         artistSlug: artist.slug,
+        artistAvatarUrl: artist.avatarUrl,
         packageSelected: selectedPackage,
         addonsSelected: selectedAddons,
         bookingDate: date,
@@ -112,108 +142,18 @@ export default function BookingPage() {
         totalAmount: total,
         depositAmount: deposit,
         remainingAmount: total - deposit,
-        status: "PENDING_DEPOSIT",
+        status: "DEPOSIT_PAID",
         createdAt: new Date().toISOString(),
-        workspace: {
-          rawFiles: [],
-          retouchNotes: "",
-          previewFiles: [],
-          finalFiles: [],
-        },
       };
       await createBooking(newBooking);
-      setBooking(newBooking);
+      router.push(`/orders/${bookingId}`);
     } catch {
       setError("Không thể tạo đơn lúc này. Vui lòng thử lại.");
     } finally {
       setSaving(false);
     }
   }
-  async function reportPayment() {
-    if (!booking) return;
-    await updateBookingStatus(booking.id, "DEPOSIT_REPORTED");
-    setReported(true);
-  }
   if (!artist) return <div className="container" aria-hidden="true" />;
-  if (booking)
-    return (
-      <div className="container">
-        <div className="payment-page">
-          <Link href={`/artist/${artist.slug}`} className="text-link">
-            <ArrowLeft size={15} /> Trở về hồ sơ
-          </Link>
-          <span className="eyebrow" style={{ display: "block", marginTop: 27 }}>
-            BOOKING {booking.orderCode}
-          </span>
-          <h1>
-            {reported ? "Đã ghi nhận thông báo." : "Hoàn tất khoản đặt cọc."}
-          </h1>
-          <p>
-            {reported
-              ? "Klicky đã ghi nhận thông báo chuyển khoản. Freelancer sẽ đối soát giao dịch trước khi xác nhận lịch hẹn."
-              : "Quét mã VietQR để thanh toán 30% giá trị đơn. Lịch chỉ được xác nhận sau khi giao dịch được đối soát."}
-          </p>
-          <div className="checkout-panel">
-            <div className="summary-line">
-              <span>Freelancer</span>
-              <strong>{artist.stageName}</strong>
-            </div>
-            <div className="summary-line">
-              <span>Ngày thực hiện</span>
-              <strong>
-                {formatDate(booking.bookingDate)} ·{" "}
-                {slotLabel[booking.bookingSlot]}
-              </strong>
-            </div>
-            <div className="summary-line">
-              <span>Gói dịch vụ</span>
-              <strong>{booking.packageSelected.name}</strong>
-            </div>
-            <div className="summary-total">
-              <span>Tổng giá trị</span>
-              <strong>{formatPrice(booking.totalAmount)}</strong>
-            </div>
-            <div className="deposit-box">
-              <div>
-                <span>Đặt cọc 30%</span>
-                <strong>{formatPrice(booking.depositAmount)}</strong>
-              </div>
-              <div>
-                <span>Còn lại 70%</span>
-                <strong>{formatPrice(booking.remainingAmount)}</strong>
-              </div>
-            </div>
-          </div>
-          {!reported ? (
-            <VietQRBox
-              amount={booking.depositAmount}
-              orderCode={booking.orderCode}
-              onReported={reportPayment}
-              allowUnconfigured={Boolean(user?.uid.startsWith("demo-"))}
-              reportedLabel={
-                user?.uid.startsWith("demo-")
-                  ? "Ghi nhận thanh toán demo"
-                  : "Tôi đã chuyển khoản"
-              }
-            />
-          ) : (
-            <div className="success-state">
-              <div className="success-icon">
-                <Check size={26} />
-              </div>
-              <h2>Thông báo đã được gửi</h2>
-              <p>
-                Mã đơn {booking.orderCode}. Bạn có thể theo dõi cập nhật trong
-                trang quản lý đơn hàng.
-              </p>
-              <Link href="/dashboard" className="button button-primary">
-                Mở quản lý đơn hàng
-              </Link>
-            </div>
-          )}
-        </div>
-      </div>
-    );
   return (
     <div className="container">
       <div className="page-hero">
@@ -295,29 +235,15 @@ export default function BookingPage() {
             </div>
             <h2>Thời gian và địa điểm</h2>
             <div className="form-grid">
-              <div className="form-field">
-                <label>Ngày thực hiện</label>
-                <input
-                  type="date"
-                  min={localDate(0)}
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  required
+              <div className="form-field full">
+                <label>Ngày và khung giờ thực hiện</label>
+                <AvailabilityCalendarPicker
+                  artist={artist}
+                  selectedDate={date}
+                  selectedSlot={slot}
+                  onDateChange={setDate}
+                  onSlotChange={setSlot}
                 />
-              </div>
-              <div className="form-field">
-                <label>Khung giờ</label>
-                <select
-                  value={slot}
-                  onChange={(e) => setSlot(e.target.value as BookingSlot)}
-                >
-                  {slots.map((item) => (
-                    <option key={item} value={item} disabled={isBusy(item)}>
-                      {slotLabel[item]}
-                      {isBusy(item) ? " · Đã kín" : ""}
-                    </option>
-                  ))}
-                </select>
               </div>
               <div className="form-field full">
                 <label>Địa điểm thực hiện</label>
@@ -360,9 +286,14 @@ export default function BookingPage() {
           <button
             className="button button-primary"
             type="submit"
-            disabled={saving || !user || !selectedPackage}
+            disabled={
+              saving ||
+              !user ||
+              !selectedPackage ||
+              !availableSlots.includes(slot)
+            }
           >
-            {saving ? "Đang tạo booking..." : "Tiếp tục thanh toán đặt cọc"}{" "}
+            {saving ? "Đang tạo booking..." : "Xác nhận đặt lịch"}{" "}
             <ArrowLeft size={15} style={{ transform: "rotate(180deg)" }} />
           </button>
         </div>
@@ -408,9 +339,9 @@ export default function BookingPage() {
             </div>
           </div>
           <div className="notice">
-            <ShieldCheck size={16} /> Lịch chỉ được xác nhận sau khi freelancer
-            đối soát khoản đặt cọc. Không thanh toán khi thông tin tài khoản
-            nhận chưa được xác minh.
+            <ShieldCheck size={16} /> Khoản đặt cọc hiện được mặc định là đã
+            thanh toán. Chi tiết trạng thái thanh toán sẽ có trong thông tin
+            đơn.
           </div>
           <div className="booking-card-line">
             <Clock3 size={15} /> Phản hồi dự kiến trong 24 giờ

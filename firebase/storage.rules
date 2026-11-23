@@ -4,26 +4,6 @@ service firebase.storage {
     function signedIn() {
       return request.auth != null;
     }
-    function bookingData(bookingId) {
-      return firestore.get(/databases/(default)/documents/bookings/$(bookingId)).data;
-    }
-    function isBookingParty(bookingId) {
-      return signedIn() && (
-        bookingData(bookingId).clientId == request.auth.uid ||
-        bookingData(bookingId).artistId == request.auth.uid
-      );
-    }
-    function isClient(bookingId) {
-      return signedIn()
-        && request.auth.token.email_verified == true
-        && bookingData(bookingId).clientId == request.auth.uid
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'CLIENT';
-    }
-    function isArtist(bookingId) {
-      return signedIn()
-        && bookingData(bookingId).artistId == request.auth.uid
-        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'ARTIST';
-    }
     function validImage() {
       return request.resource != null
         && request.resource.size < 15 * 1024 * 1024
@@ -35,20 +15,5 @@ service firebase.storage {
       allow write: if signedIn() && request.auth.uid == userId && validImage();
     }
 
-    match /workspaces/{bookingId}/raw/{fileName} {
-      allow read: if isBookingParty(bookingId);
-      allow create, update: if isClient(bookingId) && validImage();
-      allow delete: if isClient(bookingId);
-    }
-    match /workspaces/{bookingId}/final/{fileName} {
-      allow read: if isBookingParty(bookingId);
-      allow create, update: if isArtist(bookingId) && validImage();
-      allow delete: if isArtist(bookingId);
-    }
-    match /workspaces/{bookingId}/preview/{fileName} {
-      allow read: if isBookingParty(bookingId);
-      allow create, update: if isArtist(bookingId) && validImage();
-      allow delete: if isArtist(bookingId);
-    }
   }
 }

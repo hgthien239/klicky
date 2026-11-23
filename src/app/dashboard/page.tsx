@@ -4,34 +4,28 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
-  CalendarDays,
-  Check,
   Image as ImageIcon,
+  MessageCircle,
   Plus,
+  UserRound,
   Wallet,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
-import { getBookingsForUser, updateBookingStatus } from "@/lib/data";
+import { getArtistBySlug, getBookingsForUser } from "@/lib/data";
 import { isAdminEmail } from "@/lib/roles";
-import { formatDate, formatPrice, slotLabel, statusLabel } from "@/lib/format";
-import type { Booking, BookingStatus } from "@/types";
-
-function statusClass(status: BookingStatus) {
-  return ["DEPOSIT_PAID", "COMPLETED", "PREVIEW_READY"].includes(status)
-    ? "success"
-    : ["PENDING_DEPOSIT", "DEPOSIT_REPORTED", "BALANCE_REPORTED"].includes(
-          status,
-        )
-      ? "wait"
-      : "neutral";
-}
+import { formatBookingSlot } from "@/lib/availability";
+import { formatDate, formatPrice } from "@/lib/format";
+import type { Booking } from "@/types";
+import { useMessaging } from "@/context/MessagingContext";
 export default function DashboardPage() {
   const { user, loading } = useAuth();
+  const { openConversation } = useMessaging();
   const router = useRouter();
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(false);
-  const [busyId, setBusyId] = useState("");
+  const [chatBusyId, setChatBusyId] = useState("");
+  const [chatError, setChatError] = useState("");
   const isArtist = user?.role === "ARTIST";
   const isAdmin = isAdminEmail(user?.email);
   useLoadingProgress(loading || bookingsLoading);
@@ -39,9 +33,18 @@ export default function DashboardPage() {
     if (!user) return;
     setBookingsLoading(true);
     try {
-      setBookings(
-        await getBookingsForUser(user.uid, isArtist ? "ARTIST" : "CLIENT"),
+      const results = await getBookingsForUser(
+        user.uid,
+        isArtist ? "ARTIST" : "CLIENT",
       );
+      const withArtistAvatars = await Promise.all(
+        results.map(async (booking) => {
+          if (booking.artistAvatarUrl || !booking.artistSlug) return booking;
+          const artist = await getArtistBySlug(booking.artistSlug);
+          return { ...booking, artistAvatarUrl: artist?.avatarUrl ?? "" };
+        }),
+      );
+      setBookings(withArtistAvatars);
     } finally {
       setBookingsLoading(false);
     }
@@ -50,13 +53,25 @@ export default function DashboardPage() {
     if (!loading && !user) router.push("/login");
     else refresh();
   }, [loading, user, router, refresh]);
-  async function updateStatus(id: string, status: BookingStatus) {
-    setBusyId(id);
+  async function messageBookingParticipant(booking: Booking) {
+    if (!user) return;
+    setChatBusyId(booking.id);
+    setChatError("");
     try {
-      await updateBookingStatus(id, status);
-      await refresh();
+      const isCurrentUserArtist = user.uid === booking.artistId;
+      const conversationId = await openConversation({
+        uid: isCurrentUserArtist ? booking.clientId : booking.artistId,
+        name: isCurrentUserArtist ? booking.clientName : booking.artistName,
+        role: isCurrentUserArtist ? "CLIENT" : "ARTIST",
+        ...(!isCurrentUserArtist ? { roleLabel: "Freelancer" } : {}),
+      });
+      router.push(`/messages/${conversationId}`);
+    } catch (error) {
+      setChatError(
+        error instanceof Error ? error.message : "Không thể mở tin nhắn.",
+      );
     } finally {
-      setBusyId("");
+      setChatBusyId("");
     }
   }
   if (loading || !user) return null;
@@ -68,7 +83,7 @@ export default function DashboardPage() {
     <div className="container dashboard-shell">
       <div className="dashboard-top">
         <div>
-          <span className="eyebrow">WORKSPACE</span>
+          <span className="eyebrow">ĐƠN HÀNG</span>
           <h1>{isArtist ? "Your studio" : "Your bookings"}</h1>
           <p>Xin chào, {user.fullName}! </p>
         </div>
@@ -121,6 +136,7 @@ export default function DashboardPage() {
             <h2>{isArtist ? "Booking requests" : "Lịch hẹn của bạn"}</h2>
             <span>{bookings.length} đơn</span>
           </div>
+          {chatError && <p className="dashboard-chat-error">{chatError}</p>}
           {bookings.length === 0 ? (
             <div className="empty-state" style={{ margin: 18 }}>
               <h3>Chưa có lịch hẹn</h3>
@@ -141,78 +157,48 @@ export default function DashboardPage() {
           ) : (
             bookings.map((booking) => (
               <div className="booking-row" key={booking.id}>
-                <div className="booking-person">
-                  <img
-                    src={`https://images.unsplash.com/photo-${isArtist ? "1500648767791-00dcc994a43e" : "1524504388940-b1c1722653e1"}?w=100&auto=format&fit=crop&q=80`}
-                    alt=""
-                  />
-                  <div>
-                    <strong>
-                      {isArtist ? booking.clientName : booking.artistName}
-                    </strong>
-                    <span>{booking.orderCode}</span>
+                <div className="booking-row-summary">
+                  <div className="booking-row-field">
+                    <div className="booking-person">
+                      {booking.artistAvatarUrl ? (
+                        <img src={booking.artistAvatarUrl} alt="" />
+                      ) : (
+                        <span
+                          className="booking-person-placeholder"
+                          aria-hidden="true"
+                        >
+                          <UserRound size={16} />
+                        </span>
+                      )}
+                      <strong>{booking.artistName}</strong>
+                    </div>
+                  </div>
+                  <div className="booking-row-field">
+                    <div className="booking-row-meta">
+                      <strong>{formatDate(booking.bookingDate)}</strong>
+                      <span>{formatBookingSlot(booking.bookingSlot)}</span>
+                    </div>
+                  </div>
+                  <div className="booking-row-field booking-row-price">
+                    <strong>{formatPrice(booking.totalAmount)}</strong>
                   </div>
                 </div>
-                <div className="booking-row-meta">
-                  <strong
-                    style={{
-                      display: "block",
-                      color: "var(--ink)",
-                      fontSize: 10,
-                    }}
-                  >
-                    {formatDate(booking.bookingDate)}
-                  </strong>
-                  {slotLabel[booking.bookingSlot]}
-                </div>
-                <div className="booking-row-meta hide-tablet">
-                  <strong
-                    style={{
-                      display: "block",
-                      color: "var(--ink)",
-                      fontSize: 10,
-                    }}
-                  >
-                    {formatPrice(booking.totalAmount)}
-                  </strong>
-                  {booking.packageSelected.name}
-                </div>
                 <div className="booking-row-actions">
-                  <span
-                    className={`status-pill ${statusClass(booking.status)}`}
+                  <button
+                    type="button"
+                    className="button button-secondary button-small"
+                    disabled={chatBusyId === booking.id}
+                    onClick={() => void messageBookingParticipant(booking)}
                   >
-                    {statusLabel[booking.status]}
-                  </span>
-                  {booking.status === "DEPOSIT_REPORTED" && isArtist && (
-                    <button
-                      disabled={busyId === booking.id}
-                      onClick={() => updateStatus(booking.id, "DEPOSIT_PAID")}
-                    >
-                      {" "}
-                      <Check size={12} /> Xác nhận cọc
-                    </button>
-                  )}
-                  {booking.status === "BALANCE_REPORTED" && isArtist && (
-                    <button
-                      disabled={busyId === booking.id}
-                      onClick={() => updateStatus(booking.id, "COMPLETED")}
-                    >
-                      {" "}
-                      <Check size={12} /> Xác nhận tất toán
-                    </button>
-                  )}
-                  {["DEPOSIT_PAID", "PREVIEW_READY", "COMPLETED"].includes(
-                    booking.status,
-                  ) && (
-                    <Link href={`/workspace/${booking.id}`}>
-                      Digital Workspace <ArrowUpRight size={12} />
-                    </Link>
-                  )}
-                  {booking.status === "PENDING_DEPOSIT" && (
-                    <span style={{ fontSize: 9, color: "var(--muted)" }}>
-                      Chờ thanh toán
-                    </span>
-                  )}
+                    <MessageCircle size={14} />{" "}
+                    {chatBusyId === booking.id ? "Đang mở..." : "Nhắn tin"}
+                  </button>
+                  <Link
+                    href={`/orders/${booking.id}`}
+                    className="button button-secondary button-small"
+                  >
+                    Xem chi tiết đơn hàng <ArrowUpRight size={14} />
+                  </Link>
                 </div>
               </div>
             ))

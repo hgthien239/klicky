@@ -1,23 +1,21 @@
 import {
-  arrayUnion,
   collection,
   deleteField,
   doc,
   getDoc,
   getDocs,
+  onSnapshot,
   query,
   setDoc,
-  updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { db, storage, isFirebaseConfigured } from "@/lib/firebase";
+import { db, isFirebaseConfigured } from "@/lib/firebase";
 import { demoStore } from "@/lib/demo-store";
 import type {
   Artist,
+  WeeklyAvailability,
   Booking,
-  BookingStatus,
   PackageItem,
   PortfolioItem,
   ServiceType,
@@ -26,13 +24,106 @@ import type {
 const serviceTypes: ServiceType[] = ["PHOTOGRAPHY", "MAKEUP", "RETOUCH"];
 
 function normalizeArtist(artist: Artist): Artist {
+  const rawAvailability = (artist as Artist & { availability?: unknown })
+    .availability;
   return {
     ...artist,
+    bookedSlots: Array.isArray(artist.bookedSlots) ? artist.bookedSlots : [],
+    availability: isWeeklyAvailability(rawAvailability)
+      ? rawAvailability
+      : undefined,
     services: Array.isArray(artist.services)
       ? artist.services.filter((service): service is ServiceType =>
           serviceTypes.includes(service as ServiceType),
         )
       : [],
+  };
+}
+
+function isWeeklyAvailability(value: unknown): value is WeeklyAvailability {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const schedule = value as Partial<WeeklyAvailability>;
+  return (
+    Array.isArray(schedule.weekdays) &&
+    typeof schedule.startTime === "string" &&
+    /^\d{2}:\d{2}$/.test(schedule.startTime) &&
+    typeof schedule.endTime === "string" &&
+    /^\d{2}:\d{2}$/.test(schedule.endTime) &&
+    typeof schedule.slotDurationMinutes === "number" &&
+    schedule.slotDurationMinutes > 0
+  );
+}
+
+export function subscribeArtistBySlug(
+  slug: string,
+  onArtistChange: (artist: Artist | undefined) => void,
+): () => void {
+  const demoMode = demoStore.getSession()?.uid.startsWith("demo-") ?? false;
+  if (!db || !isFirebaseConfigured || demoMode) return () => undefined;
+
+  let unsubscribeDirect: (() => void) | undefined;
+  let unsubscribeReservations: (() => void) | undefined;
+  let currentArtist: Artist | undefined;
+  let reservationSlots: string[] = [];
+  let reservationsArtistId = "";
+  const emit = () => {
+    if (!currentArtist) return;
+    onArtistChange({
+      ...currentArtist,
+      bookedSlots: [
+        ...new Set([...currentArtist.bookedSlots, ...reservationSlots]),
+      ],
+    });
+  };
+  const setArtist = (artist: Artist | undefined) => {
+    currentArtist = artist;
+    if (!artist) {
+      onArtistChange(undefined);
+      return;
+    }
+    if (reservationsArtistId !== artist.uid) {
+      unsubscribeReservations?.();
+      reservationsArtistId = artist.uid;
+      reservationSlots = [];
+      unsubscribeReservations = onSnapshot(
+        query(
+          collection(db!, "slotReservations"),
+          where("artistId", "==", artist.uid),
+        ),
+        (snapshot) => {
+          reservationSlots = snapshot.docs.map((item) => {
+            const data = item.data();
+            return `${data.bookingDate}_${data.bookingSlot}`;
+          });
+          emit();
+        },
+      );
+    }
+    emit();
+  };
+  const unsubscribeQuery = onSnapshot(
+    query(collection(db, "artists"), where("slug", "==", slug)),
+    (snapshot) => {
+      if (!snapshot.empty) {
+        const item = snapshot.docs[0];
+        setArtist(normalizeArtist({ uid: item.id, ...item.data() } as Artist));
+        return;
+      }
+      if (!unsubscribeDirect) {
+        unsubscribeDirect = onSnapshot(doc(db!, "artists", slug), (item) => {
+          setArtist(
+            item.exists()
+              ? normalizeArtist({ uid: item.id, ...item.data() } as Artist)
+              : undefined,
+          );
+        });
+      }
+    },
+  );
+  return () => {
+    unsubscribeQuery();
+    unsubscribeDirect?.();
+    unsubscribeReservations?.();
   };
 }
 
@@ -59,15 +150,19 @@ export async function getArtistBySlug(
     try {
       const direct = await getDoc(doc(db, "artists", slug));
       if (direct.exists())
-        return normalizeArtist({ uid: direct.id, ...direct.data() } as Artist);
+        return withSlotReservations(
+          normalizeArtist({ uid: direct.id, ...direct.data() } as Artist),
+        );
       const result = await getDocs(
         query(collection(db, "artists"), where("slug", "==", slug)),
       );
       if (!result.empty)
-        return normalizeArtist({
-          uid: result.docs[0].id,
-          ...result.docs[0].data(),
-        } as Artist);
+        return withSlotReservations(
+          normalizeArtist({
+            uid: result.docs[0].id,
+            ...result.docs[0].data(),
+          } as Artist),
+        );
     } catch (error) {
       console.warn("Klicky: artist lookup failed", error);
     }
@@ -96,13 +191,46 @@ export async function getArtistBySlug(
     bookedSlots: [...new Set([...artist.bookedSlots, ...reserved])],
   });
 }
+async function withSlotReservations(artist: Artist): Promise<Artist> {
+  if (!db || !isFirebaseConfigured) return artist;
+  try {
+    const snapshot = await getDocs(
+      query(
+        collection(db, "slotReservations"),
+        where("artistId", "==", artist.uid),
+      ),
+    );
+    const reservations = snapshot.docs.map((item) => {
+      const data = item.data();
+      return `${data.bookingDate}_${data.bookingSlot}`;
+    });
+    return {
+      ...artist,
+      bookedSlots: [...new Set([...artist.bookedSlots, ...reservations])],
+    };
+  } catch (error) {
+    console.warn("Klicky: không tải được lịch đã đặt", error);
+    return artist;
+  }
+}
 export async function createBooking(booking: Booking): Promise<void> {
   const demoMode = demoStore.getSession()?.uid.startsWith("demo-") ?? false;
   if (db && isFirebaseConfigured && !demoMode) {
-    await setDoc(doc(db, "bookings", booking.id), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "bookings", booking.id), {
       ...booking,
       createdAt: new Date().toISOString(),
     });
+    const reservationId = `${booking.artistId}_${booking.bookingDate}_${booking.bookingSlot}`;
+    batch.set(doc(db, "slotReservations", reservationId), {
+      bookingId: booking.id,
+      artistId: booking.artistId,
+      clientId: booking.clientId,
+      bookingDate: booking.bookingDate,
+      bookingSlot: booking.bookingSlot,
+      createdAt: new Date().toISOString(),
+    });
+    await batch.commit();
   } else demoStore.saveBooking(booking);
 }
 export async function getBookingsForUser(
@@ -144,51 +272,6 @@ export async function getBookingById(id: string): Promise<Booking | null> {
     }
   }
   return demoStore.getBookings().find((item) => item.id === id) ?? null;
-}
-
-export async function updateBookingStatus(
-  id: string,
-  status: BookingStatus,
-): Promise<void> {
-  const isLocal = demoStore.getBookings().some((item) => item.id === id);
-  if (db && isFirebaseConfigured && !isLocal) {
-    if (status === "DEPOSIT_PAID") {
-      const snapshot = await getDoc(doc(db, "bookings", id));
-      if (!snapshot.exists()) throw new Error("Không tìm thấy booking.");
-      const booking = snapshot.data() as Booking;
-      const batch = writeBatch(db);
-      batch.update(doc(db, "bookings", id), { status });
-      batch.update(doc(db, "artists", booking.artistId), {
-        bookedSlots: arrayUnion(
-          `${booking.bookingDate}_${booking.bookingSlot}`,
-        ),
-      });
-      await batch.commit();
-    } else {
-      await updateDoc(doc(db, "bookings", id), { status });
-    }
-  } else demoStore.updateBooking(id, { status });
-}
-export async function updateBookingWorkspace(
-  id: string,
-  workspace: Booking["workspace"],
-): Promise<void> {
-  const isLocal = demoStore.getBookings().some((item) => item.id === id);
-  if (db && isFirebaseConfigured && !isLocal)
-    await updateDoc(doc(db, "bookings", id), { workspace });
-  else demoStore.updateBooking(id, { workspace });
-}
-export async function uploadWorkspaceFile(
-  bookingId: string,
-  file: File,
-  folder: "raw" | "final" | "preview",
-): Promise<string> {
-  const isDemo = demoStore.getSession()?.uid.startsWith("demo-") ?? false;
-  if (!storage || isDemo) return URL.createObjectURL(file);
-  const safeName = `${Date.now()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
-  const target = ref(storage, `workspaces/${bookingId}/${folder}/${safeName}`);
-  await uploadBytes(target, file, { contentType: file.type });
-  return getDownloadURL(target);
 }
 
 export async function saveArtistProfile(artist: Artist): Promise<void> {

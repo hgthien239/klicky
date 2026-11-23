@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Không gian làm việc",
+  title: "Chi tiết đơn hàng",
   robots: { index: false, follow: false },
 };
 
-export default function WorkspaceLayout({
+export default function OrderDetailsLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return children;
