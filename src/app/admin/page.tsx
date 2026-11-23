@@ -18,6 +18,7 @@ import { db, getProvisioningAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { isAdminEmail } from "@/lib/roles";
 import { STYLE_OPTIONS } from "@/lib/options";
 import ImageKitUpload from "@/components/ImageKitUpload";
+import AvailabilityEditor from "@/components/AvailabilityEditor";
 import type {
   AddonItem,
   Artist,
@@ -25,6 +26,7 @@ import type {
   PortfolioItem,
   ServiceType,
   UserProfile,
+  WeeklyAvailability,
 } from "@/types";
 
 const serviceOptions: { value: ServiceType; label: string }[] = [
@@ -48,9 +50,7 @@ type FreelancerForm = {
   styles: string[];
   services: ServiceType[];
   startingPrice: number;
-  facebook: string;
-  instagram: string;
-  zalo: string;
+  availability: WeeklyAvailability;
   packages: PackageItem[];
   addons: AddonItem[];
   portfolio: PortfolioItem[];
@@ -72,9 +72,12 @@ function emptyForm(): FreelancerForm {
     styles: [],
     services: [],
     startingPrice: 0,
-    facebook: "",
-    instagram: "",
-    zalo: "",
+    availability: {
+      weekdays: [],
+      startTime: "09:00",
+      endTime: "17:00",
+      slotDurationMinutes: 60,
+    },
     packages: [
       {
         id: `package-${crypto.randomUUID()}`,
@@ -217,6 +220,11 @@ export default function AdminPage() {
       setBusy(false);
       return;
     }
+    if (form.availability.endTime <= form.availability.startTime) {
+      setError("Giờ kết thúc lịch trống cần sau giờ bắt đầu.");
+      setBusy(false);
+      return;
+    }
     if (form.portfolio.some((item) => !item.imageUrl.trim())) {
       setError("Vui lòng tải ảnh lên cho tất cả tác phẩm trong portfolio.");
       setBusy(false);
@@ -259,17 +267,7 @@ export default function AdminPage() {
         addons: form.addons,
         portfolio: form.portfolio,
         bookedSlots: [],
-        availability: {
-          weekdays: [],
-          startTime: "09:00",
-          endTime: "17:00",
-          slotDurationMinutes: 60,
-        },
-        socialLinks: {
-          facebook: form.facebook.trim(),
-          instagram: form.instagram.trim(),
-          zalo: form.zalo.trim(),
-        },
+        availability: form.availability,
       };
       const profile: UserProfile = {
         uid: createdUser.uid,
@@ -496,6 +494,23 @@ export default function AdminPage() {
               </button>
             ))}
           </div>
+          <div className="form-field full">
+            <label>Lịch trống hàng tuần</label>
+            <AvailabilityEditor
+              value={form.availability}
+              onChange={(availability) =>
+                update(
+                  "availability",
+                  availability ?? {
+                    weekdays: [],
+                    startTime: "09:00",
+                    endTime: "17:00",
+                    slotDurationMinutes: 60,
+                  },
+                )
+              }
+            />
+          </div>
         </section>
 
         <section className="checkout-panel">
@@ -720,35 +735,6 @@ export default function AdminPage() {
               </button>
             </div>
           ))}
-        </section>
-
-        <section className="checkout-panel">
-          <h2>Thông tin liên hệ</h2>
-          <div className="form-grid">
-            <div className="form-field">
-              <label>Facebook URL</label>
-              <input
-                type="url"
-                value={form.facebook}
-                onChange={(event) => update("facebook", event.target.value)}
-              />
-            </div>
-            <div className="form-field">
-              <label>Instagram URL</label>
-              <input
-                type="url"
-                value={form.instagram}
-                onChange={(event) => update("instagram", event.target.value)}
-              />
-            </div>
-            <div className="form-field">
-              <label>Zalo URL</label>
-              <input
-                value={form.zalo}
-                onChange={(event) => update("zalo", event.target.value)}
-              />
-            </div>
-          </div>
         </section>
 
         {error && (

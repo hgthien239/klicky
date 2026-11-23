@@ -10,10 +10,11 @@ import {
   subscribeArtistBySlug,
   createBooking,
 } from "@/lib/data";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, formatDate } from "@/lib/format";
 import type { Artist, Booking, BookingSlot } from "@/types";
 import AvailabilityCalendarPicker from "@/components/AvailabilityCalendarPicker";
-import { getOpenSlots, localDateKey } from "@/lib/availability";
+import PaymentModal from "@/components/PaymentModal";
+import { formatBookingSlot, getOpenSlots, localDateKey } from "@/lib/availability";
 
 function localDate(days = 0) {
   const date = new Date();
@@ -44,6 +45,9 @@ export default function BookingPage() {
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [pendingBookingId, setPendingBookingId] = useState("");
+  const [pendingOrderCode, setPendingOrderCode] = useState("");
   useLoadingProgress(authLoading || artistLoading);
   useEffect(() => {
     if (params.artistId) {
@@ -97,7 +101,7 @@ export default function BookingPage() {
   useEffect(() => {
     if (!availableSlots.includes(slot)) setSlot(availableSlots[0] ?? "");
   }, [availableSlots.join(","), date]);
-  async function submit(event: React.FormEvent) {
+  function submit(event: React.FormEvent) {
     event.preventDefault();
     setError("");
     if (!user) {
@@ -119,10 +123,22 @@ export default function BookingPage() {
       setError("Vui lòng nhập số điện thoại và địa điểm thực hiện.");
       return;
     }
+
+    const bookingId = pendingBookingId || crypto.randomUUID();
+    const orderCode = pendingOrderCode || `KLC${String(Date.now()).slice(-6)}`;
+    setPendingBookingId(bookingId);
+    setPendingOrderCode(orderCode);
+    setShowPaymentModal(true);
+  }
+
+  async function handleConfirmDepositPayment() {
+    if (!user || !artist || !selectedPackage) return;
     setSaving(true);
+    setError("");
     try {
-      const bookingId = crypto.randomUUID();
-      const orderCode = `KLC${String(Date.now()).slice(-6)}`;
+      const bookingId = pendingBookingId || crypto.randomUUID();
+      const orderCode =
+        pendingOrderCode || `KLC${String(Date.now()).slice(-6)}`;
       const newBooking: Booking = {
         id: bookingId,
         orderCode,
@@ -146,6 +162,7 @@ export default function BookingPage() {
         createdAt: new Date().toISOString(),
       };
       await createBooking(newBooking);
+      setShowPaymentModal(false);
       router.push(`/orders/${bookingId}`);
     } catch {
       setError("Không thể tạo đơn lúc này. Vui lòng thử lại.");
@@ -293,7 +310,7 @@ export default function BookingPage() {
               !availableSlots.includes(slot)
             }
           >
-            {saving ? "Đang tạo booking..." : "Xác nhận đặt lịch"}{" "}
+            {saving ? "Đang xử lý..." : "Tiến hành thanh toán tiền cọc"}{" "}
             <ArrowLeft size={15} style={{ transform: "rotate(180deg)" }} />
           </button>
         </div>
@@ -339,9 +356,9 @@ export default function BookingPage() {
             </div>
           </div>
           <div className="notice">
-            <ShieldCheck size={16} /> Khoản đặt cọc hiện được mặc định là đã
-            thanh toán. Chi tiết trạng thái thanh toán sẽ có trong thông tin
-            đơn.
+            <ShieldCheck size={16} /> Bước 1: Quét mã VietQR thanh toán đặt cọc
+            30%. Sau khi bạn xác nhận đã chuyển khoản thành công, đơn hàng sẽ
+            được tạo và chuyển sang trang chi tiết đơn.
           </div>
           <div className="booking-card-line">
             <Clock3 size={15} /> Phản hồi dự kiến trong 24 giờ
@@ -351,6 +368,28 @@ export default function BookingPage() {
           </div>
         </aside>
       </form>
+
+      {selectedPackage && (
+        <PaymentModal
+          isOpen={showPaymentModal}
+          onClose={() => setShowPaymentModal(false)}
+          title="Thanh toán tiền đặt cọc (30%)"
+          orderCode={pendingOrderCode}
+          amount={deposit}
+          totalAmount={total}
+          paymentType="DEPOSIT"
+          orderDetails={{
+            artistName: artist.stageName,
+            packageName: selectedPackage.name,
+            addons: selectedAddons.map((item) => item.name),
+            bookingDate: date ? formatDate(date) : undefined,
+            bookingSlot: slot ? formatBookingSlot(slot) : undefined,
+            location: location.trim(),
+          }}
+          onConfirmPayment={handleConfirmDepositPayment}
+          isConfirming={saving}
+        />
+      )}
     </div>
   );
 }

@@ -7,6 +7,7 @@ import {
   onSnapshot,
   query,
   setDoc,
+  updateDoc,
   where,
   writeBatch,
 } from "firebase/firestore";
@@ -16,6 +17,7 @@ import type {
   Artist,
   WeeklyAvailability,
   Booking,
+  BookingStatus,
   PackageItem,
   PortfolioItem,
   ServiceType,
@@ -272,6 +274,19 @@ export async function getBookingById(id: string): Promise<Booking | null> {
     }
   }
   return demoStore.getBookings().find((item) => item.id === id) ?? null;
+}
+
+export async function updateBookingStatus(
+  bookingId: string,
+  status: BookingStatus,
+): Promise<void> {
+  const demoMode = demoStore.getSession()?.uid.startsWith("demo-") ?? false;
+  if (db && isFirebaseConfigured && !demoMode) {
+    const bookingRef = doc(db, "bookings", bookingId);
+    await updateDoc(bookingRef, { status });
+  } else {
+    demoStore.updateBooking(bookingId, { status });
+  }
 }
 
 export async function saveArtistProfile(artist: Artist): Promise<void> {

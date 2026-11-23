@@ -5,15 +5,17 @@ import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   CheckCircle2,
+  CreditCard,
   MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { useMessaging } from "@/context/MessagingContext";
-import { getBookingById } from "@/lib/data";
+import { getBookingById, updateBookingStatus } from "@/lib/data";
 import { formatBookingSlot } from "@/lib/availability";
 import { formatDate, formatPrice, statusLabel } from "@/lib/format";
+import PaymentModal from "@/components/PaymentModal";
 import type { Booking } from "@/types";
 
 export default function OrderDetailsPage() {
@@ -25,6 +27,9 @@ export default function OrderDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [showPaymentModal, setShowPaymentModal] = useState(false);
+  const [completingPayment, setCompletingPayment] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
   useLoadingProgress(authLoading || loading);
 
   useEffect(() => {
@@ -74,6 +79,26 @@ export default function OrderDetailsPage() {
     }
   }
 
+  async function handleCompleteRemainingPayment() {
+    if (!booking) return;
+    setCompletingPayment(true);
+    setError("");
+    try {
+      await updateBookingStatus(booking.id, "COMPLETED");
+      setBooking((prev) => (prev ? { ...prev, status: "COMPLETED" } : null));
+      setShowPaymentModal(false);
+      setSuccessMessage("Thanh toán thành công! Đơn hàng đã được hoàn tất.");
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : "Không thể hoàn tất thanh toán lúc này. Vui lòng thử lại.",
+      );
+    } finally {
+      setCompletingPayment(false);
+    }
+  }
+
   if (authLoading || loading || !user) return null;
   if (!booking) {
     return (
@@ -88,10 +113,12 @@ export default function OrderDetailsPage() {
     );
   }
 
-  const isDepositPaid = !["PENDING_DEPOSIT", "DEPOSIT_REPORTED"].includes(
-    booking.status,
-  );
+  const isCompleted = booking.status === "COMPLETED";
+  const isDepositPaid =
+    isCompleted ||
+    !["PENDING_DEPOSIT", "DEPOSIT_REPORTED"].includes(booking.status);
   const isArtist = user.uid === booking.artistId;
+
   return (
     <div className="container order-details-page">
       <Link href="/dashboard" className="text-link">
@@ -108,10 +135,17 @@ export default function OrderDetailsPage() {
           onClick={() => void messageOtherParty()}
           disabled={chatBusy}
         >
-          <MessageCircle size={16} />{" "}
-          {chatBusy ? "Đang mở..." : isArtist ? "Nhắn tin" : "Nhắn tin"}
+          <MessageCircle size={16} /> {chatBusy ? "Đang mở..." : "Nhắn tin"}
         </button>
       </header>
+
+      {successMessage && (
+        <div className="order-success-banner">
+          <CheckCircle2 size={18} />
+          <span>{successMessage}</span>
+        </div>
+      )}
+
       {error && <div className="auth-error order-details-error">{error}</div>}
       <div className="order-details-layout">
         <main className="order-details-main">
@@ -167,37 +201,83 @@ export default function OrderDetailsPage() {
         </main>
         <aside className="order-details-payment checkout-panel">
           <h2>Thanh toán</h2>
-          <div
-            className={`order-payment-status ${isDepositPaid ? "paid" : "pending"}`}
-          >
-            {isDepositPaid ? (
+          {isCompleted ? (
+            <div className="order-payment-status paid">
               <CheckCircle2 size={17} />
-            ) : (
-              <ShieldCheck size={17} />
-            )}
-            <div>
-              <strong>
-                {isDepositPaid
-                  ? "Đã thanh toán đặt cọc"
-                  : statusLabel[booking.status]}
-              </strong>
-              <span>Đặt cọc 30%</span>
+              <div>
+                <strong>Đã hoàn tất thanh toán</strong>
+                <span>Đã thanh toán đủ 100%</span>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div
+              className={`order-payment-status ${isDepositPaid ? "paid" : "pending"}`}
+            >
+              {isDepositPaid ? (
+                <CheckCircle2 size={17} />
+              ) : (
+                <ShieldCheck size={17} />
+              )}
+              <div>
+                <strong>
+                  {isDepositPaid
+                    ? "Đã thanh toán đặt cọc"
+                    : statusLabel[booking.status]}
+                </strong>
+                <span>Đặt cọc 30%</span>
+              </div>
+            </div>
+          )}
           <div className="order-detail-line">
-            <span>Đặt cọc</span>
+            <span>Đặt cọc (30%)</span>
             <strong>{formatPrice(booking.depositAmount)}</strong>
           </div>
           <div className="order-detail-line">
-            <span>Còn lại</span>
+            <span>Còn lại (70%)</span>
             <strong>{formatPrice(booking.remainingAmount)}</strong>
+          </div>
+          <div className="order-detail-line">
+            <span>Tổng cộng</span>
+            <strong>{formatPrice(booking.totalAmount)}</strong>
           </div>
           <div className="order-detail-line">
             <span>Trạng thái đơn</span>
             <strong>{statusLabel[booking.status] ?? "Đang xử lý"}</strong>
           </div>
+
+          {!isArtist && !isCompleted && user.uid === booking.clientId && (
+            <div className="order-balance-payment-box">
+              <button
+                type="button"
+                className="button button-primary order-complete-payment-button"
+                onClick={() => setShowPaymentModal(true)}
+              >
+                <CreditCard size={16} /> Hoàn tất thanh toán
+              </button>
+            </div>
+          )}
         </aside>
       </div>
+
+      <PaymentModal
+        isOpen={showPaymentModal}
+        onClose={() => setShowPaymentModal(false)}
+        title="Hoàn tất thanh toán (70%)"
+        orderCode={booking.orderCode}
+        amount={booking.remainingAmount}
+        totalAmount={booking.totalAmount}
+        paymentType="BALANCE"
+        orderDetails={{
+          artistName: booking.artistName,
+          packageName: booking.packageSelected.name,
+          addons: booking.addonsSelected.map((addon) => addon.name),
+          bookingDate: formatDate(booking.bookingDate),
+          bookingSlot: formatBookingSlot(booking.bookingSlot),
+          location: booking.location,
+        }}
+        onConfirmPayment={handleCompleteRemainingPayment}
+        isConfirming={completingPayment}
+      />
     </div>
   );
 }
