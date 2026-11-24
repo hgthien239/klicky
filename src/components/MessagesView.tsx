@@ -39,17 +39,25 @@ type ChatMessage = {
   createdAt?: Timestamp | null;
 };
 
+// Hỗ trợ cả Firestore Timestamp thật và plain object {seconds, nanoseconds} từ localStorage cache
+function toDate(value: Timestamp | { seconds: number; nanoseconds?: number }): Date {
+  if (typeof (value as Timestamp).toDate === "function") {
+    return (value as Timestamp).toDate();
+  }
+  return new Date((value as { seconds: number }).seconds * 1000);
+}
+
 function formatMessageTime(value?: Timestamp | null) {
   if (!value) return "";
   return new Intl.DateTimeFormat("vi-VN", {
     hour: "2-digit",
     minute: "2-digit",
-  }).format(value.toDate());
+  }).format(toDate(value));
 }
 
 function formatConversationTime(value?: Timestamp | null) {
   if (!value) return "";
-  const date = value.toDate();
+  const date = toDate(value);
   const today = new Date();
   return date.toDateString() === today.toDateString()
     ? formatMessageTime(value)

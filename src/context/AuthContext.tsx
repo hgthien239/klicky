@@ -110,18 +110,56 @@ async function isExistingArtistProfile(uid: string): Promise<boolean> {
   return snapshot.exists() && snapshot.data().role === "ARTIST";
 }
 
+const USER_CACHE_KEY = "klicky:user_cache";
+
+function readUserCache(): UserProfile | null {
+  try {
+    const raw = localStorage.getItem(USER_CACHE_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as UserProfile;
+  } catch {
+    return null;
+  }
+}
+
+function writeUserCache(profile: UserProfile | null) {
+  try {
+    if (profile) {
+      localStorage.setItem(USER_CACHE_KEY, JSON.stringify(profile));
+    } else {
+      localStorage.removeItem(USER_CACHE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  // Bắt đầu với null — khớp với SSR. Cache được apply sau hydration qua useEffect.
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [isDemo, setIsDemo] = useState(!isFirebaseConfigured);
 
+  // Wrapper để đồng thời cập nhật state và localStorage
+  const setUserWithCache = useCallback((profile: UserProfile | null) => {
+    setUser(profile);
+    writeUserCache(profile);
+  }, []);
+
   useEffect(() => {
     if (!auth) {
-      setUser(demoStore.getSession());
+      // Demo mode: đọc cache ngay khi mount
+      const session = demoStore.getSession() ?? readUserCache();
+      setUserWithCache(session);
       setIsDemo(true);
       setLoading(false);
       return;
     }
+
+    // Firebase mode: pre-populate từ cache ngay để không flash "Đăng nhập"
+    // rồi onAuthStateChanged sẽ ghi đè bằng dữ liệu thật
+    const cached = readUserCache();
+    if (cached) setUser(cached);
 
     let active = true;
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
@@ -132,7 +170,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!firebaseUser) {
           const demoUser = demoStore.getSession();
           if (!active) return;
-          setUser(demoUser);
+          setUserWithCache(demoUser);
           setIsDemo(Boolean(demoUser?.uid.startsWith("demo-")));
           return;
         }
@@ -143,7 +181,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ) {
           if (auth) await signOut(auth);
           if (!active) return;
-          setUser(null);
+          setUserWithCache(null);
           setIsDemo(false);
           return;
         }
@@ -156,14 +194,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         );
 
         if (!active) return;
-        setUser({ ...profile, emailVerified: firebaseUser.emailVerified });
+        setUserWithCache({ ...profile, emailVerified: firebaseUser.emailVerified });
         setIsDemo(false);
       } catch (error) {
         console.error("[Klicky Auth] Không thể tải hồ sơ người dùng:", error);
         // Firebase Authentication đã xác thực user. Giữ trạng thái đăng nhập
         // để giao diện không bị kẹt loading; thao tác cần Firestore vẫn báo lỗi.
         if (!active) return;
-        setUser(null);
+        setUserWithCache(null);
         setIsDemo(!isFirebaseConfigured);
       } finally {
         if (active) setLoading(false);
@@ -174,7 +212,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [setUserWithCache]);
 
   const signIn = useCallback(async (email: string, password: string) => {
     if (auth) {
@@ -206,7 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         ...profile,
         emailVerified: credential.user.emailVerified,
       };
-      setUser(verifiedProfile);
+      setUserWithCache(verifiedProfile);
       setIsDemo(false);
       return verifiedProfile;
     }
@@ -218,10 +256,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw new Error("Tài khoản chưa tồn tại.");
     }
     demoStore.setSession(profile);
-    setUser(profile);
+    setUserWithCache(profile);
     setIsDemo(true);
     return profile;
-  }, []);
+  }, [setUserWithCache]);
 
   const signUp = useCallback(
     async (name: string, email: string, password: string) => {
@@ -236,7 +274,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           await sendEmailVerification(credential.user);
         } finally {
           await signOut(auth);
-          setUser(null);
+          setUserWithCache(null);
           setIsDemo(false);
         }
         throw new Error(
@@ -258,11 +296,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       };
       demoStore.saveUser(profile);
       demoStore.setSession(profile);
-      setUser(profile);
+      setUserWithCache(profile);
       setIsDemo(true);
       return profile;
     },
-    [],
+    [setUserWithCache],
   );
 
   const signInGoogle = useCallback(async () => {
@@ -275,7 +313,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const result = await signInWithPopup(auth, googleProvider);
 
     const fallbackProfile = profileFromFirebaseUser(result.user);
-    setUser(fallbackProfile);
+    setUserWithCache(fallbackProfile);
     setIsDemo(false);
 
     void ensureProfile(
@@ -284,7 +322,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       result.user.displayName ?? "Klicky member",
       result.user.photoURL ?? undefined,
     )
-      .then((profile) => setUser(profile))
+      .then((profile) => setUserWithCache(profile))
       .catch((error) => {
         console.error(
           "[Klicky Auth] Không thể đồng bộ hồ sơ sau Google Sign-In:",
@@ -293,7 +331,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       });
 
     return fallbackProfile;
-  }, []);
+  }, [setUserWithCache]);
 
   const updateUserProfile = useCallback(
     async (data: Partial<UserProfile>) => {
@@ -324,17 +362,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         demoStore.saveUser(updated);
       }
 
-      setUser(updated);
+      setUserWithCache(updated);
     },
-    [user],
+    [user, setUserWithCache],
   );
 
   const logout = useCallback(async () => {
     if (auth) await signOut(auth);
     demoStore.setSession(null);
-    setUser(null);
+    setUserWithCache(null);
+    // Xoá toàn bộ klicky: cache khi đăng xuất
+    try {
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key?.startsWith("klicky:")) keysToRemove.push(key);
+      }
+      keysToRemove.forEach((k) => localStorage.removeItem(k));
+    } catch {
+      /* ignore */
+    }
     setIsDemo(!isFirebaseConfigured);
-  }, []);
+  }, [setUserWithCache]);
 
   return (
     <AuthContext.Provider

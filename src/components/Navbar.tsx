@@ -15,11 +15,11 @@ import Logo from "@/components/Logo";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import AccountModal from "@/components/AccountModal";
-import { useMessaging } from "@/context/MessagingContext";
+import { useMessaging, readLastConversationId } from "@/context/MessagingContext";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const { unreadCount } = useMessaging();
+  const { unreadCount, conversations } = useMessaging();
   const { theme, toggleTheme } = useTheme();
   const [open, setOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -36,6 +36,20 @@ export default function Navbar() {
     await logout();
     setAccountOpen(false);
     router.push("/");
+  }
+
+  // Nút tin nhắn: ưu tiên cuộc trò chuyện gần nhất (live → cache)
+  function handleMessagesClick(e: React.MouseEvent) {
+    e.preventDefault();
+    setOpen(false);
+    const liveId = conversations[0]?.id;
+    const cachedId = readLastConversationId();
+    const target = liveId ?? cachedId;
+    if (target) {
+      router.push(`/messages/${target}`);
+    } else {
+      router.push("/messages");
+    }
   }
 
   const links = [
@@ -79,7 +93,7 @@ export default function Navbar() {
             >
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <Link
+            <a
               href="/messages"
               className={`icon-button nav-messages ${pathname.startsWith("/messages") ? "active" : ""}`}
               aria-label={
@@ -87,7 +101,7 @@ export default function Navbar() {
                   ? `Tin nhắn, ${unreadCount} tin chưa đọc`
                   : "Tin nhắn"
               }
-              onClick={() => setOpen(false)}
+              onClick={handleMessagesClick}
             >
               <MessageCircle size={18} />
               {unreadCount > 0 && (
@@ -95,7 +109,7 @@ export default function Navbar() {
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               )}
-            </Link>
+            </a>
             {user ? (
               <div className="nav-user-wrap">
                 <Link href="/dashboard" className="nav-account">
@@ -134,3 +148,4 @@ export default function Navbar() {
     </>
   );
 }
+

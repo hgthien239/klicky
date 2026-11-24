@@ -59,9 +59,67 @@ type MessagingValue = {
 
 const MessagingContext = createContext<MessagingValue | null>(null);
 
+const CONVERSATIONS_CACHE_KEY = "klicky:conversations_cache";
+const LAST_CONVERSATION_KEY = "klicky:last_conversation";
+
+function readConversationsCache(uid: string): Conversation[] {
+  try {
+    const raw = localStorage.getItem(`${CONVERSATIONS_CACHE_KEY}:${uid}`);
+    if (!raw) return [];
+    return JSON.parse(raw) as Conversation[];
+  } catch {
+    return [];
+  }
+}
+
+function writeConversationsCache(uid: string, data: Conversation[]) {
+  try {
+    localStorage.setItem(
+      `${CONVERSATIONS_CACHE_KEY}:${uid}`,
+      JSON.stringify(data),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function readLastConversationId(): string | null {
+  try {
+    return localStorage.getItem(LAST_CONVERSATION_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeLastConversationId(id: string | null) {
+  try {
+    if (id) {
+      localStorage.setItem(LAST_CONVERSATION_KEY, id);
+    } else {
+      localStorage.removeItem(LAST_CONVERSATION_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function MessagingProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  // Khởi tạo ngay từ cache để tránh flash trống
+  const [conversations, setConversations] = useState<Conversation[]>(() => {
+    if (typeof window === "undefined") return [];
+    // Thử đọc uid từ localStorage user cache
+    try {
+      const userRaw = localStorage.getItem("klicky:user_cache");
+      if (userRaw) {
+        const u = JSON.parse(userRaw) as { uid: string };
+        return readConversationsCache(u.uid);
+      }
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -89,6 +147,13 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
             return bTime - aTime;
           });
         setConversations(next);
+        // Lưu cache conversations và cập nhật last conversation ID
+        writeConversationsCache(user.uid, next);
+        if (next.length > 0) {
+          writeLastConversationId(next[0].id);
+        } else {
+          writeLastConversationId(null);
+        }
         setError("");
         setLoading(false);
       },
@@ -162,6 +227,7 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
         openedConversation!,
         ...current.filter((item) => item.id !== conversationId),
       ]);
+      writeLastConversationId(conversationId);
       return conversationId;
     },
     [user],

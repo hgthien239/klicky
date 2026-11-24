@@ -18,11 +18,43 @@ import { formatBookingSlot } from "@/lib/availability";
 import { formatDate, formatPrice, statusLabel } from "@/lib/format";
 import type { Booking } from "@/types";
 import { useMessaging } from "@/context/MessagingContext";
+
+function readBookingsCache(uid: string): Booking[] {
+  try {
+    const raw = localStorage.getItem(`klicky:bookings_cache:${uid}`);
+    if (!raw) return [];
+    return JSON.parse(raw) as Booking[];
+  } catch {
+    return [];
+  }
+}
+
+function writeBookingsCache(uid: string, data: Booking[]) {
+  try {
+    localStorage.setItem(`klicky:bookings_cache:${uid}`, JSON.stringify(data));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export default function DashboardPage() {
   const { user, loading } = useAuth();
   const { openConversation } = useMessaging();
   const router = useRouter();
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  // Khởi tạo ngay từ cache để tránh flash nội dung trống
+  const [bookings, setBookings] = useState<Booking[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const userRaw = localStorage.getItem("klicky:user_cache");
+      if (userRaw) {
+        const u = JSON.parse(userRaw) as { uid: string };
+        return readBookingsCache(u.uid);
+      }
+    } catch {
+      /* ignore */
+    }
+    return [];
+  });
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [chatBusyId, setChatBusyId] = useState("");
   const [chatError, setChatError] = useState("");
@@ -48,6 +80,7 @@ export default function DashboardPage() {
         }),
       );
       setBookings(withArtistAvatars);
+      writeBookingsCache(user.uid, withArtistAvatars);
     } finally {
       setBookingsLoading(false);
     }
@@ -77,7 +110,8 @@ export default function DashboardPage() {
       setChatBusyId("");
     }
   }
-  if (loading || !user) return null;
+  if (!loading && !user) return null;
+  if (!user) return null; // loading đang chờ nhưng cache chưa có (SSR)
   const ongoingBookings = bookings.filter(
     (item) => !["COMPLETED", "CANCELLED"].includes(item.status),
   );
