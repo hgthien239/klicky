@@ -230,8 +230,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } finally {
           await signOut(auth);
         }
-        throw new Error(
-          "Email chưa được xác thực. Klicky đã gửi lại liên kết xác thực; vui lòng kiểm tra hộp thư trước khi đăng nhập.",
+        throw Object.assign(
+          new Error("Email chưa được xác thực."),
+          { code: "auth/email-not-verified" },
         );
       }
       const profile = await ensureProfile(
@@ -277,8 +278,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setUserWithCache(null);
           setIsDemo(false);
         }
-        throw new Error(
-          "Đã tạo tài khoản. Vui lòng xác thực email qua liên kết vừa gửi trước khi đăng nhập.",
+        throw Object.assign(
+          new Error("Tài khoản đã được tạo."),
+          { code: "auth/verification-email-sent" },
         );
       }
 

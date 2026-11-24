@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, EyeOff, X } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
@@ -12,13 +12,15 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [dialog, setDialog] = useState<{
+    title: string;
+    message: string;
+    success?: boolean;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setError("");
-    setNotice("");
+    setDialog(null);
     setBusy(true);
     try {
       if (mode === "login") {
@@ -31,26 +33,60 @@ export default function LoginPage() {
       );
       router.replace(redirectTo?.startsWith("/") ? redirectTo : "/");
     } catch (err) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Không thể đăng nhập. Vui lòng thử lại.";
+      const code = (err as { code?: string })?.code;
       if (
-        message.includes("xác thực email") ||
-        message.includes("Email chưa được xác thực")
+        code === "auth/email-not-verified" ||
+        code === "auth/verification-email-sent"
       ) {
-        setNotice(message);
+        setDialog({
+          title:
+            code === "auth/email-not-verified"
+              ? "Email chưa được xác thực"
+              : "Kiểm tra email của bạn",
+          message:
+            code === "auth/email-not-verified"
+              ? "Klicky đã gửi lại liên kết xác thực. Hãy kiểm tra hộp thư và xác thực email trước khi đăng nhập."
+              : "Tài khoản đã được tạo. Hãy mở liên kết xác thực trong email trước khi đăng nhập.",
+          success: code === "auth/verification-email-sent",
+        });
         setMode("login");
       } else {
-        setError(message);
+        const messages: Record<string, string> = {
+          "auth/invalid-credential":
+            "Email hoặc mật khẩu chưa chính xác. Vui lòng kiểm tra lại.",
+          "auth/user-not-found": "Không tìm thấy tài khoản với email này.",
+          "auth/wrong-password": "Mật khẩu chưa chính xác. Vui lòng thử lại.",
+          "auth/invalid-email": "Địa chỉ email chưa hợp lệ.",
+          "auth/user-disabled": "Tài khoản này hiện đã bị vô hiệu hóa.",
+          "auth/too-many-requests":
+            "Bạn đã thử quá nhiều lần. Vui lòng đợi một chút rồi thử lại.",
+          "auth/network-request-failed":
+            "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại.",
+          "auth/email-already-in-use":
+            "Email này đã được đăng ký. Hãy đăng nhập hoặc dùng email khác.",
+          "auth/weak-password":
+            "Mật khẩu chưa đủ mạnh. Hãy dùng ít nhất 6 ký tự.",
+          "auth/popup-closed-by-user":
+            "Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất.",
+          "auth/popup-blocked":
+            "Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên rồi thử lại.",
+        };
+        setDialog({
+          title:
+            mode === "login"
+              ? "Không thể đăng nhập"
+              : "Không thể tạo tài khoản",
+          message:
+            messages[code ?? ""] ??
+            "Đã xảy ra lỗi. Vui lòng kiểm tra thông tin và thử lại.",
+        });
       }
     } finally {
       setBusy(false);
     }
   }
   async function google() {
-    setError("");
-    setNotice("");
+    setDialog(null);
     setBusy(true);
     try {
       await signInGoogle();
@@ -59,9 +95,18 @@ export default function LoginPage() {
       );
       router.replace(redirectTo?.startsWith("/") ? redirectTo : "/");
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Google Sign-In chưa khả dụng.",
-      );
+      const code = (err as { code?: string })?.code;
+      setDialog({
+        title: "Không thể đăng nhập bằng Google",
+        message:
+          code === "auth/popup-closed-by-user"
+            ? "Bạn đã đóng cửa sổ đăng nhập Google trước khi hoàn tất."
+            : code === "auth/popup-blocked"
+              ? "Trình duyệt đã chặn cửa sổ đăng nhập. Hãy cho phép cửa sổ bật lên rồi thử lại."
+              : code === "auth/network-request-failed"
+                ? "Không thể kết nối. Vui lòng kiểm tra mạng và thử lại."
+                : "Đăng nhập Google chưa khả dụng. Vui lòng thử lại sau.",
+      });
     } finally {
       setBusy(false);
     }
@@ -74,17 +119,17 @@ export default function LoginPage() {
           alt="Portrait photography"
         />
         <div className="auth-visual-copy">
-          <span className="eyebrow">YOUR CREATIVE SPACE</span>
+          <span className="eyebrow">KHÔNG GIAN SÁNG TẠO</span>
           <h2>
-            Find the people
+            Tìm những người đằng
             <br />
-            behind the picture.
+            sau từng khung hình
           </h2>
           <p>
-            Meet independent creatives, book with clarity, and keep every detail
-            in one place.
+            Kết nối với nghệ sĩ hình ảnh tự do, đặt lịch rõ ràng và lưu giữ mọi
+            chi tiết tại cùng một nơi.
           </p>
-        </div>
+        </div>{" "}
       </div>
       <div className="auth-side">
         <div className="auth-card">
@@ -93,8 +138,7 @@ export default function LoginPage() {
               className={mode === "login" ? "active" : ""}
               onClick={() => {
                 setMode("login");
-                setError("");
-                setNotice("");
+                setDialog(null);
               }}
             >
               Đăng nhập
@@ -103,8 +147,7 @@ export default function LoginPage() {
               className={mode === "signup" ? "active" : ""}
               onClick={() => {
                 setMode("signup");
-                setError("");
-                setNotice("");
+                setDialog(null);
               }}
             >
               Tạo tài khoản
@@ -169,12 +212,6 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-            {error && <div className="auth-error">{error}</div>}
-            {notice && (
-              <div className="toast-inline" role="status">
-                {notice}
-              </div>
-            )}
             <button
               className="button button-primary button-full"
               disabled={busy}
@@ -192,6 +229,49 @@ export default function LoginPage() {
           </button>
         </div>
       </div>
+      {dialog && (
+        <div
+          className="auth-dialog-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setDialog(null);
+          }}
+        >
+          <section
+            className="auth-dialog"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="auth-dialog-title"
+            aria-describedby="auth-dialog-message"
+          >
+            <button
+              className="auth-dialog-close"
+              type="button"
+              aria-label="Đóng thông báo"
+              onClick={() => setDialog(null)}
+            >
+              <X size={18} />
+            </button>
+            <span
+              className={`auth-dialog-icon ${dialog.success ? "success" : "error"}`}
+            >
+              {dialog.success ? (
+                <CheckCircle2 size={23} />
+              ) : (
+                <AlertCircle size={23} />
+              )}
+            </span>
+            <h2 id="auth-dialog-title">{dialog.title}</h2>
+            <p id="auth-dialog-message">{dialog.message}</p>
+            <button
+              className="button button-primary button-full"
+              type="button"
+              onClick={() => setDialog(null)}
+            >
+              Đã hiểu
+            </button>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
