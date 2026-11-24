@@ -786,7 +786,7 @@ export default function MessagesView({
                   </div>
                 )}
                 {messages.map((message, index) => {
-                  const mine = message.senderId === user.uid;
+                  const mine = message.senderId === user?.uid;
                   const previous = messages[index - 1];
                   const showTime =
                     !previous || previous.senderId !== message.senderId;
