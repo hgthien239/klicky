@@ -48,6 +48,14 @@ Firebase Web App API keys are designed to be present in client applications. Acc
 
 The app reads creator profiles from `artists`. In demo mode it falls back to the sample records in `src/lib/seedData.ts`. In a Firebase-backed deployment, the configured administrator creates freelancer accounts and initial portfolio profiles at `/admin`; freelancers then maintain their public profile, service packages, add-ons and portfolio from `/studio`.
 
+### Klicky AI
+
+Add the Google AI Studio key to `.env.local` and to the deployment environment as `GEMINI_API_KEY` (server-side only). Klicky AI uses Gemini `gemini-3.5-flash-lite` and reads public freelancer profiles from the Firestore `artists` collection when answering. Signed-in users' AI conversations are stored in `users/{uid}/aiChats/main/messages`; guests can chat, but their messages are not saved to Firestore. Deploy the Firestore rules after updating them so users can access only their own AI history.
+
+```dotenv
+GEMINI_API_KEY=your_google_ai_studio_key
+```
+
 ### Roles and freelancer administration
 
 - The administrator email is `hoangthienphan25@gmail.com`. Sign in with that verified Firebase Authentication account to access `/admin`.

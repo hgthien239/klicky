@@ -48,6 +48,25 @@ service cloud.firestore {
         ]))
         || (isAdmin() && request.resource.data.uid == userId);
       allow delete: if false;
+
+      match /aiChats/{chatId}/messages/{messageId} {
+        allow read: if signedIn()
+          && request.auth.uid == userId
+          && chatId == 'main';
+        allow create: if signedIn()
+          && request.auth.uid == userId
+          && chatId == 'main'
+          && request.resource.data.keys().hasOnly(['senderId', 'role', 'text', 'createdAt'])
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && request.resource.data.createdAt == request.time
+          && ((request.resource.data.role == 'user'
+              && request.resource.data.senderId == request.auth.uid)
+            || (request.resource.data.role == 'assistant'
+              && request.resource.data.senderId == 'ai'));
+        allow update, delete: if false;
+      }
     }
 
     match /artists/{artistId} {

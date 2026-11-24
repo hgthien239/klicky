@@ -105,21 +105,8 @@ function writeLastConversationId(id: string | null) {
 
 export function MessagingProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  // Khởi tạo ngay từ cache để tránh flash trống
-  const [conversations, setConversations] = useState<Conversation[]>(() => {
-    if (typeof window === "undefined") return [];
-    // Thử đọc uid từ localStorage user cache
-    try {
-      const userRaw = localStorage.getItem("klicky:user_cache");
-      if (userRaw) {
-        const u = JSON.parse(userRaw) as { uid: string };
-        return readConversationsCache(u.uid);
-      }
-    } catch {
-      /* ignore */
-    }
-    return [];
-  });
+  // Keep server and first client render identical; browser cache loads after hydration.
+  const [conversations, setConversations] = useState<Conversation[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -131,6 +118,7 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    setConversations(readConversationsCache(user.uid));
     setLoading(true);
     const conversationsQuery = query(
       collection(db, "conversations"),
