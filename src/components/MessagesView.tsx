@@ -69,7 +69,7 @@ function toDate(
   return new Date((value as { seconds: number }).seconds * 1000);
 }
 
-function formatMessageTime(value?: Timestamp | null) {
+function formatMessageTime(value?: Timestamp | Date | null) {
   if (!value) return "";
   return new Intl.DateTimeFormat("vi-VN", {
     hour: "2-digit",
