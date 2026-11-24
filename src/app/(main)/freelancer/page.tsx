@@ -14,7 +14,6 @@ const initialForm = {
   fullName: "",
   email: "",
   phone: "",
-  stageName: "",
   city: "",
   services: [] as string[],
   styles: [] as string[],
@@ -28,24 +27,54 @@ const initialForm = {
 
 export default function FreelancerPage() {
   const [form, setForm] = useState(initialForm);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"success" | "error" | "">("");
   const [message, setMessage] = useState("");
 
   function updateField(name: keyof typeof initialForm, value: string) {
     setForm((current) => ({ ...current, [name]: value }));
+    setFieldErrors((current) => ({ ...current, [name]: "" }));
     setStatus("");
     setMessage("");
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (form.services.length === 0) {
-      setStatus("error");
-      setMessage("Vui lòng chọn ít nhất một dịch vụ.");
+    const requiredFields = ["fullName", "email", "phone", "city", "experience", "startingPrice", "portfolioUrl", "bio"] as const;
+    const errors: Record<string, string> = {};
+    for (const field of requiredFields) {
+      if (!form[field].trim()) errors[field] = "Vui lòng điền thông tin này.";
+    }
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      errors.email = "Vui lòng nhập địa chỉ email hợp lệ.";
+    }
+    if (form.bio.trim() && form.bio.trim().length < 30) {
+      errors.bio = "Phần giới thiệu cần có ít nhất 30 ký tự.";
+    }
+    for (const field of ["portfolioUrl", "socialUrl"] as const) {
+      const value = form[field].trim();
+      if (value) {
+        try {
+          const url = new URL(value);
+          if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error();
+        } catch {
+          errors[field] = "Vui lòng nhập đường dẫn hợp lệ bắt đầu bằng http:// hoặc https://.";
+        }
+      }
+    }
+    if (!form.services.length) errors.services = "Vui lòng chọn ít nhất một dịch vụ.";
+    if (Object.keys(errors).length) {
+      setFieldErrors(errors);
+      setStatus("");
+      setMessage("");
+      const firstInvalid = document.getElementById(Object.keys(errors)[0]);
+      firstInvalid?.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (firstInvalid instanceof HTMLElement) window.setTimeout(() => firstInvalid.focus(), 250);
       return;
     }
     setBusy(true);
+    setFieldErrors({});
     setStatus("");
     setMessage("");
 
@@ -55,8 +84,15 @@ export default function FreelancerPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const result = (await response.json()) as { error?: string };
+      const result = (await response.json()) as { error?: string; field?: string };
       if (!response.ok) {
+        if (result.field) {
+          setFieldErrors({ [result.field]: result.error ?? "Vui lòng kiểm tra lại thông tin này." });
+          document.getElementById(result.field)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          window.setTimeout(() => document.getElementById(result.field!)?.focus(), 250);
+          setBusy(false);
+          return;
+        }
         throw new Error(
           result.error ?? "Chưa thể gửi hồ sơ. Vui lòng thử lại.",
         );
@@ -64,6 +100,7 @@ export default function FreelancerPage() {
       setStatus("success");
       setMessage("Hồ sơ đã được gửi! Klicky sẽ liên hệ bạn sớm nhất.");
       setForm(initialForm);
+      setFieldErrors({});
     } catch (error) {
       setStatus("error");
       setMessage(
@@ -97,7 +134,7 @@ export default function FreelancerPage() {
       </section>
 
       <section className="freelancer-form-section" id="apply">
-        <form className="freelancer-form" onSubmit={submit}>
+        <form className="freelancer-form" onSubmit={submit} noValidate>
           <div className="freelancer-form-heading">
             <h3>Đăng ký hồ sơ freelancer</h3>
           </div>
@@ -107,6 +144,7 @@ export default function FreelancerPage() {
               <label htmlFor="fullName">Họ và tên</label>
               <input
                 id="fullName"
+                aria-invalid={!!fieldErrors.fullName}
                 name="fullName"
                 autoComplete="name"
                 required
@@ -117,25 +155,13 @@ export default function FreelancerPage() {
                 }
                 placeholder="Nguyễn Minh Anh"
               />
-            </div>
-            <div className="form-field">
-              <label htmlFor="stageName">Tên hiển thị / nghệ danh</label>
-              <input
-                id="stageName"
-                name="stageName"
-                required
-                maxLength={80}
-                value={form.stageName}
-                onChange={(event) =>
-                  updateField("stageName", event.target.value)
-                }
-                placeholder="Tên bạn muốn xuất hiện trên Klicky"
-              />
+              {fieldErrors.fullName && <p className="freelancer-field-error">{fieldErrors.fullName}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="email">Email liên hệ</label>
               <input
                 id="email"
+                aria-invalid={!!fieldErrors.email}
                 name="email"
                 type="email"
                 autoComplete="email"
@@ -145,11 +171,13 @@ export default function FreelancerPage() {
                 onChange={(event) => updateField("email", event.target.value)}
                 placeholder="ban@email.com"
               />
+              {fieldErrors.email && <p className="freelancer-field-error">{fieldErrors.email}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="phone">Số điện thoại</label>
               <input
                 id="phone"
+                aria-invalid={!!fieldErrors.phone}
                 name="phone"
                 type="tel"
                 autoComplete="tel"
@@ -159,11 +187,13 @@ export default function FreelancerPage() {
                 onChange={(event) => updateField("phone", event.target.value)}
                 placeholder="09xx xxx xxx"
               />
+              {fieldErrors.phone && <p className="freelancer-field-error">{fieldErrors.phone}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="city">Thành phố / khu vực</label>
               <input
                 id="city"
+                aria-invalid={!!fieldErrors.city}
                 name="city"
                 required
                 maxLength={100}
@@ -171,6 +201,7 @@ export default function FreelancerPage() {
                 onChange={(event) => updateField("city", event.target.value)}
                 placeholder="TP. Hồ Chí Minh"
               />
+              {fieldErrors.city && <p className="freelancer-field-error">{fieldErrors.city}</p>}
             </div>
             <div className="form-field form-field-wide">
               <label>Dịch vụ</label>
@@ -182,6 +213,7 @@ export default function FreelancerPage() {
                 ].map(([value, label]) => (
                   <button
                     type="button"
+                    id={value === "PHOTOGRAPHY" ? "services" : undefined}
                     key={value}
                     className={`role-card ${form.services.includes(label) ? "selected" : ""}`}
                     aria-pressed={form.services.includes(label)}
@@ -194,6 +226,7 @@ export default function FreelancerPage() {
                             )
                           : [...current.services, label],
                       }));
+                      setFieldErrors((current) => ({ ...current, services: "" }));
                       setStatus("");
                       setMessage("");
                     }}
@@ -202,6 +235,7 @@ export default function FreelancerPage() {
                   </button>
                 ))}
               </div>
+              {fieldErrors.services && <p className="freelancer-field-error">{fieldErrors.services}</p>}
             </div>
             <div className="form-field form-field-wide">
               <label>Phong cách</label>
@@ -232,6 +266,7 @@ export default function FreelancerPage() {
               <label htmlFor="experience">Kinh nghiệm</label>
               <input
                 id="experience"
+                aria-invalid={!!fieldErrors.experience}
                 name="experience"
                 required
                 maxLength={100}
@@ -241,11 +276,13 @@ export default function FreelancerPage() {
                 }
                 placeholder="Ví dụ: 3 năm, 20 dự án"
               />
+              {fieldErrors.experience && <p className="freelancer-field-error">{fieldErrors.experience}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="startingPrice">Mức giá khởi điểm (VNĐ)</label>
               <input
                 id="startingPrice"
+                aria-invalid={!!fieldErrors.startingPrice}
                 name="startingPrice"
                 inputMode="numeric"
                 required
@@ -256,11 +293,13 @@ export default function FreelancerPage() {
                 }
                 placeholder="Ví dụ: 1.500.000 / buổi"
               />
+              {fieldErrors.startingPrice && <p className="freelancer-field-error">{fieldErrors.startingPrice}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="portfolioUrl">Link portfolio / CV</label>
               <input
                 id="portfolioUrl"
+                aria-invalid={!!fieldErrors.portfolioUrl}
                 name="portfolioUrl"
                 type="url"
                 required
@@ -271,11 +310,13 @@ export default function FreelancerPage() {
                 }
                 placeholder="https://..."
               />
+              {fieldErrors.portfolioUrl && <p className="freelancer-field-error">{fieldErrors.portfolioUrl}</p>}
             </div>
             <div className="form-field">
               <label htmlFor="socialUrl">Facebook / Instagram</label>
               <input
                 id="socialUrl"
+                aria-invalid={!!fieldErrors.socialUrl}
                 name="socialUrl"
                 type="url"
                 maxLength={500}
@@ -285,6 +326,7 @@ export default function FreelancerPage() {
                 }
                 placeholder="https://instagram.com/..."
               />
+              {fieldErrors.socialUrl && <p className="freelancer-field-error">{fieldErrors.socialUrl}</p>}
             </div>
             <div className="form-field form-field-wide">
               <label htmlFor="bio">
@@ -292,6 +334,7 @@ export default function FreelancerPage() {
               </label>
               <textarea
                 id="bio"
+                aria-invalid={!!fieldErrors.bio}
                 name="bio"
                 required
                 minLength={0}
@@ -301,6 +344,7 @@ export default function FreelancerPage() {
                 onChange={(event) => updateField("bio", event.target.value)}
                 placeholder="Bạn thường làm những dự án nào? Phong cách sáng tạo của bạn là gì?"
               />
+              {fieldErrors.bio && <p className="freelancer-field-error">{fieldErrors.bio}</p>}
             </div>
           </div>
 

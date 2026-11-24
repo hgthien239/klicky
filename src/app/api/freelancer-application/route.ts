@@ -62,14 +62,19 @@ export async function POST(request: Request) {
       const value = body[field as keyof typeof maxLengths];
       if (typeof value !== "string") {
         return NextResponse.json(
-          { error: "Vui lòng điền đầy đủ thông tin hồ sơ." },
+          { field, error: "Vui lòng điền thông tin này." },
           { status: 400 },
         );
       }
       const trimmed = value.trim();
       if (!trimmed || trimmed.length > maxLength) {
         return NextResponse.json(
-          { error: "Một số thông tin bị thiếu hoặc vượt quá độ dài cho phép." },
+          {
+            field,
+            error: !trimmed
+              ? "Vui lòng điền thông tin này."
+              : `Thông tin không được vượt quá ${maxLength} ký tự.`,
+          },
           { status: 400 },
         );
       }
@@ -86,7 +91,7 @@ export async function POST(request: Request) {
       )
     ) {
       return NextResponse.json(
-        { error: "Vui lòng chọn ít nhất một dịch vụ hợp lệ." },
+        { field: "services", error: "Vui lòng chọn ít nhất một dịch vụ hợp lệ." },
         { status: 400 },
       );
     }
@@ -102,22 +107,33 @@ export async function POST(request: Request) {
       )
     ) {
       return NextResponse.json(
-        { error: "Danh sách phong cách không hợp lệ." },
+        { field: "styles", error: "Danh sách phong cách không hợp lệ." },
         { status: 400 },
       );
     }
     data.styles = [...new Set(body.styles)];
 
-    if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email) ||
-      data.bio.length < 30 ||
-      !isHttpUrl(data.portfolioUrl) ||
-      !isHttpUrl(data.socialUrl)
-    ) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) {
       return NextResponse.json(
-        {
-          error: "Email, dịch vụ, phần giới thiệu hoặc đường dẫn chưa hợp lệ.",
-        },
+        { field: "email", error: "Vui lòng nhập địa chỉ email hợp lệ." },
+        { status: 400 },
+      );
+    }
+    if (data.bio.length < 30) {
+      return NextResponse.json(
+        { field: "bio", error: "Phần giới thiệu cần có ít nhất 30 ký tự." },
+        { status: 400 },
+      );
+    }
+    if (!isHttpUrl(data.portfolioUrl)) {
+      return NextResponse.json(
+        { field: "portfolioUrl", error: "Vui lòng nhập đường dẫn portfolio hợp lệ." },
+        { status: 400 },
+      );
+    }
+    if (!isHttpUrl(data.socialUrl)) {
+      return NextResponse.json(
+        { field: "socialUrl", error: "Vui lòng nhập đường dẫn mạng xã hội hợp lệ." },
         { status: 400 },
       );
     }

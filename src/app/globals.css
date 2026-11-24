@@ -623,16 +623,12 @@ div,
 .search-wrap {
   position: relative;
   z-index: 3;
-  margin-top: 4px;
 }
 .search-panel {
   display: flex;
   align-items: center;
   gap: 0;
-  padding: 9px;
   background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 19px;
   box-shadow: 0 15px 45px rgba(76, 47, 34, 0.08);
 }
 .search-field {
@@ -640,8 +636,19 @@ div,
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 16px;
   min-width: 0;
+  min-height: 36px;
+  padding: 10px 14px !important;
+  border: 1px solid color-mix(in srgb, var(--line) 72%, var(--ink));
+  border-radius: 19px;
+  background: none;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+.search-field:hover,
+.search-field:focus-within {
+  border-color: var(--coral);
 }
 .service-filter {
   position: relative;
@@ -693,9 +700,9 @@ div,
 .search-icon {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   border-radius: 11px;
   color: var(--coral);
   background: var(--surface-soft);
@@ -708,7 +715,7 @@ div,
   flex: 1;
 }
 .search-field-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 900;
   color: var(--ink);
 }
@@ -718,7 +725,7 @@ div,
   outline: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   min-width: 0;
   cursor: pointer;
@@ -755,6 +762,7 @@ div,
   border-radius: 14px;
 }
 .search-panel-compact .search-field {
+  min-height: 54px;
   padding: 6px 11px;
 }
 .search-panel-compact .search-submit {
@@ -1283,6 +1291,16 @@ div,
   border-color: var(--coral);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--coral) 14%, transparent);
 }
+.freelancer-form .form-field input[aria-invalid="true"],
+.freelancer-form .form-field textarea[aria-invalid="true"] {
+  border-color: var(--coral-dark);
+}
+.freelancer-field-error {
+  margin: 6px 0 0;
+  color: var(--coral-dark);
+  font-size: 12px;
+  font-weight: 700;
+}
 .freelancer-form .form-field-wide {
   grid-column: 1 / -1;
 }
@@ -1563,7 +1581,7 @@ div,
 .sort-select {
   border: 1px solid var(--line);
   background: var(--surface);
-  border-radius: 10px;
+  border-radius: 19px;
   padding: 10px 13px;
   color: var(--muted);
   font-size: 11px;
@@ -1645,7 +1663,10 @@ div,
 }
 .artist-cover-actions .button {
   min-height: 43px;
+  box-shadow: 0 4px 10px var(--ink);
+  transform: scale(1.2);
 }
+
 .artist-profile-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;
@@ -2085,16 +2106,14 @@ div,
   font-weight: 800;
 }
 .availability-calendar-day.has-openings {
-  border-color: color-mix(in srgb, var(--coral) 45%, var(--line));
-  background: color-mix(in srgb, var(--coral) 8%, var(--surface));
+  border-color: var(--coral);
 }
 .availability-calendar-day.is-selected {
-  border-color: var(--ink);
   background: var(--ink);
   color: var(--surface);
 }
 .availability-calendar-day.is-selected.has-openings {
-  background: #111;
+  background: var(--coral);
   color: white;
 }
 .availability-day-dot {
@@ -2192,11 +2211,11 @@ div,
     border-color 0.15s;
 }
 .availability-time-option:hover {
-  border-color: var(--ink);
+  border-color: var(--coral);
 }
 .availability-time-option.selected {
-  border-color: #111;
-  background: #111;
+  border-color: var(--coral);
+  background: var(--coral);
   color: white;
 }
 .availability-no-times {
