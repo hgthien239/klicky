@@ -89,6 +89,12 @@ function formatConversationTime(value?: Timestamp | Date | null) {
       }).format(date);
 }
 
+function AvatarContents({ src, size = 20 }: { src?: string | null; size?: number }) {
+  const [failedSrc, setFailedSrc] = useState("");
+  if (!src || failedSrc === src) return <UserRound size={size} />;
+  return <img src={src} alt="" onError={() => setFailedSrc(src)} />;
+}
+
 export default function MessagesView({
   selectedConversationId,
 }: {
@@ -98,6 +104,7 @@ export default function MessagesView({
   const { user } = useAuth();
   const {
     conversations,
+    currentParticipantProfiles,
     loading: inboxLoading,
     error: inboxError,
     markConversationRead,
@@ -198,9 +205,27 @@ export default function MessagesView({
       ].sort((a, b) => a.id.localeCompare(b.id))
     : aiMessages;
   const otherUid = activeConversation?.memberIds.find((id) => id !== user?.uid);
-  const otherProfile = otherUid
+  const savedOtherProfile = otherUid
     ? activeConversation?.participantProfiles?.[otherUid]
     : undefined;
+  const currentOtherProfile = otherUid
+    ? currentParticipantProfiles[otherUid]
+    : undefined;
+  const otherProfile = savedOtherProfile
+    ? {
+        ...savedOtherProfile,
+        name: currentOtherProfile?.name ?? savedOtherProfile.name,
+        avatarUrl: currentOtherProfile
+          ? currentOtherProfile.avatarUrl
+          : savedOtherProfile.avatarUrl,
+      }
+    : currentOtherProfile && otherUid
+      ? {
+          name: currentOtherProfile.name ?? "Thành viên Klicky",
+          avatarUrl: currentOtherProfile.avatarUrl,
+          role: "CLIENT" as const,
+        }
+      : undefined;
   const activeUnread = activeConversation?.unreadCounts?.[user?.uid ?? ""] ?? 0;
   const visibleConversations = user
     ? conversations.filter((conversation) => {
@@ -224,10 +249,15 @@ export default function MessagesView({
       const participant = participantId
         ? conversation.participantProfiles?.[participantId]
         : undefined;
+      const currentParticipant = participantId
+        ? currentParticipantProfiles[participantId]
+        : undefined;
       return {
         id: conversation.id,
-        name: participant?.name ?? "Thành viên Klicky",
-        avatarUrl: participant?.avatarUrl,
+        name: currentParticipant?.name ?? participant?.name ?? "Thành viên Klicky",
+        avatarUrl: currentParticipant
+          ? currentParticipant.avatarUrl
+          : participant?.avatarUrl,
         updatedAt: conversation.updatedAt,
         lastMessage: conversation.lastMessage,
         unread: conversation.unreadCounts?.[user?.uid ?? ""] ?? 0,
@@ -581,11 +611,7 @@ export default function MessagesView({
                   }
                 >
                   <span className="conversation-avatar">
-                    {row.avatarUrl ? (
-                      <img src={row.avatarUrl} alt="" />
-                    ) : (
-                      <UserRound size={20} />
-                    )}
+                    <AvatarContents src={row.avatarUrl} />
                   </span>
                   <span className="conversation-row-copy">
                     <span className="conversation-row-top">
@@ -744,11 +770,7 @@ export default function MessagesView({
                   <ArrowLeft size={19} />
                 </button>
                 <span className="conversation-avatar thread-avatar">
-                  {otherProfile?.avatarUrl ? (
-                    <img src={otherProfile.avatarUrl} alt="" />
-                  ) : (
-                    <UserRound size={20} />
-                  )}
+                  <AvatarContents src={otherProfile?.avatarUrl} />
                 </span>
                 <div className="thread-person">
                   <strong>{otherProfile?.name ?? "Thành viên Klicky"}</strong>
@@ -763,11 +785,7 @@ export default function MessagesView({
               <div className="thread-messages">
                 <div className="thread-start-card">
                   <span className="thread-start-avatar">
-                    {otherProfile?.avatarUrl ? (
-                      <img src={otherProfile.avatarUrl} alt="" />
-                    ) : (
-                      <UserRound size={25} />
-                    )}
+                    <AvatarContents src={otherProfile?.avatarUrl} size={25} />
                   </span>
                   <strong>{otherProfile?.name ?? "Thành viên Klicky"}</strong>
                   <span>
@@ -797,11 +815,7 @@ export default function MessagesView({
                     >
                       {!mine && (
                         <span className="message-mini-avatar">
-                          {otherProfile?.avatarUrl ? (
-                            <img src={otherProfile.avatarUrl} alt="" />
-                          ) : (
-                            <UserRound size={13} />
-                          )}
+                          <AvatarContents src={otherProfile?.avatarUrl} size={13} />
                         </span>
                       )}
                       <div className="message-content">

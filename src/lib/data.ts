@@ -329,6 +329,14 @@ export async function saveArtistProfile(artist: Artist): Promise<void> {
       { ...cleanArtist, bankInfo: deleteField() },
       { merge: true },
     );
+    try {
+      await setDoc(doc(db, "chatProfiles", artist.uid), {
+        name: artist.stageName,
+        avatarUrl: artist.avatarUrl || "",
+      }, { merge: true });
+    } catch {
+      // Chat profile sync is optional until its Firestore rules are deployed.
+    }
   } else {
     demoStore.saveArtist(cleanArtist);
   }

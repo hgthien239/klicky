@@ -36,6 +36,7 @@ export function markdownToHtml(markdown: string): string {
   let paragraph: string[] = [];
   let list: "ul" | "ol" | null = null;
   let codeLines: string[] | null = null;
+  let nextOrderedValue = 1;
 
   const closeParagraph = () => {
     if (paragraph.length) blocks.push(`<p>${inlineMarkdown(paragraph.join("\n"))}</p>`);
@@ -51,6 +52,7 @@ export function markdownToHtml(markdown: string): string {
     if (/^\s*```/.test(line)) {
       closeParagraph();
       closeList();
+      nextOrderedValue = 1;
       if (codeLines) {
         blocks.push(`<pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>`);
         codeLines = null;
@@ -69,6 +71,7 @@ export function markdownToHtml(markdown: string): string {
     if (line.includes("|") && tableSeparator) {
       closeParagraph();
       closeList();
+      nextOrderedValue = 1;
       const cells = (row: string) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((cell) => cell.trim());
       const headers = cells(line);
       const rows: string[][] = [];
@@ -82,6 +85,7 @@ export function markdownToHtml(markdown: string): string {
     } else if (heading) {
       closeParagraph();
       closeList();
+      nextOrderedValue = 1;
       const level = heading[1].length;
       blocks.push(`<h${level}>${inlineMarkdown(heading[2])}</h${level}>`);
     } else if (unordered || ordered) {
@@ -90,22 +94,28 @@ export function markdownToHtml(markdown: string): string {
       if (list !== nextList) {
         closeList();
         list = nextList;
-        blocks.push(`<${list}>`);
+        blocks.push(
+          list === "ol" ? `<ol start="${nextOrderedValue}">` : "<ul>",
+        );
       }
       blocks.push(`<li>${inlineMarkdown((unordered ?? ordered)![1])}</li>`);
+      if (ordered) nextOrderedValue += 1;
     } else if (/^\s*>/.test(line)) {
       closeParagraph();
       closeList();
+      nextOrderedValue = 1;
       blocks.push(`<blockquote>${inlineMarkdown(line.replace(/^\s*>\s?/, ""))}</blockquote>`);
     } else if (/^\s*(---+|___+|\*\*\*+)\s*$/.test(line)) {
       closeParagraph();
       closeList();
+      nextOrderedValue = 1;
       blocks.push("<hr>");
     } else if (!line.trim()) {
       closeParagraph();
       closeList();
     } else {
       closeList();
+      if (paragraph.length === 0) nextOrderedValue = 1;
       paragraph.push(line);
     }
   }

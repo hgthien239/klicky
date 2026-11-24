@@ -30,6 +30,20 @@ service cloud.firestore {
         : data.memberIds[0];
     }
 
+    match /chatProfiles/{userId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasOnly(['name', 'avatarUrl'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 100
+        && (!('avatarUrl' in request.resource.data)
+          || (request.resource.data.avatarUrl is string
+            && request.resource.data.avatarUrl.size() <= 2000));
+      allow delete: if false;
+    }
+
     match /users/{userId} {
       allow get: if (signedIn() && request.auth.uid == userId) || isAdmin();
       allow list: if isAdmin();

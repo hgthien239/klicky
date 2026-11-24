@@ -39,6 +39,18 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+async function saveChatProfile(
+  uid: string,
+  profile: Partial<{ name: string; avatarUrl: string }>,
+) {
+  if (!db) return;
+  try {
+    await setDoc(doc(db, "chatProfiles", uid), profile, { merge: true });
+  } catch {
+    // Chat profile sync must not prevent sign-in or saving the private profile.
+  }
+}
+
 function profileFromFirebaseUser(firebaseUser: FirebaseUser): UserProfile {
   return {
     uid: firebaseUser.uid,
@@ -68,12 +80,13 @@ async function ensureProfile(
 
   const userRef = doc(db, "users", uid);
   const snapshot = await getDoc(userRef);
+  let profile: UserProfile;
 
   if (snapshot.exists()) {
     const saved = snapshot.data() as Partial<UserProfile>;
     const role: UserRole = saved.role === "ARTIST" ? "ARTIST" : "CLIENT";
 
-    return {
+    profile = {
       ...saved,
       uid,
       email: saved.email || email,
@@ -83,19 +96,32 @@ async function ensureProfile(
       role,
       isProfileCompleted: saved.isProfileCompleted === true,
     };
+  } else {
+    profile = {
+      uid,
+      email,
+      emailVerified: false,
+      fullName,
+      ...(avatarUrl ? { avatarUrl } : {}),
+      role: "CLIENT",
+      isProfileCompleted: false,
+    };
+    await setDoc(userRef, profile);
   }
 
-  const profile: UserProfile = {
-    uid,
-    email,
-    emailVerified: false,
-    fullName,
-    ...(avatarUrl ? { avatarUrl } : {}),
-    role: "CLIENT",
-    isProfileCompleted: false,
-  };
-
-  await setDoc(userRef, profile);
+  if (profile.role === "ARTIST") {
+    const artistSnapshot = await getDoc(doc(db, "artists", uid));
+    const artist = artistSnapshot.data();
+    await saveChatProfile(uid, {
+      name: typeof artist?.stageName === "string" ? artist.stageName : profile.fullName,
+      avatarUrl: typeof artist?.avatarUrl === "string" ? artist.avatarUrl : profile.avatarUrl ?? "",
+    });
+  } else {
+    await saveChatProfile(uid, {
+      name: profile.fullName,
+      avatarUrl: profile.avatarUrl ?? "",
+    });
+  }
   return profile;
 }
 
@@ -347,6 +373,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           );
         }
         await setDoc(doc(db, "users", user.uid), updated, { merge: true });
+        if (user.role === "CLIENT") {
+          await saveChatProfile(user.uid, {
+            ...(data.fullName !== undefined ? { name: data.fullName } : {}),
+            ...(data.avatarUrl !== undefined ? { avatarUrl: data.avatarUrl } : {}),
+          });
+        } else if (data.avatarUrl !== undefined) {
+          await saveChatProfile(user.uid, {
+            name: data.fullName ?? user.fullName,
+            avatarUrl: data.avatarUrl,
+          });
+        }
         if (
           auth.currentUser &&
           (data.fullName !== undefined || data.avatarUrl !== undefined)

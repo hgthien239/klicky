@@ -48,8 +48,14 @@ type OtherParticipant = {
   roleLabel?: string;
 };
 
+type CurrentParticipantProfile = {
+  name?: string;
+  avatarUrl: string | null;
+};
+
 type MessagingValue = {
   conversations: Conversation[];
+  currentParticipantProfiles: Record<string, CurrentParticipantProfile>;
   unreadCount: number;
   loading: boolean;
   error: string;
@@ -107,6 +113,9 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   // Keep server and first client render identical; browser cache loads after hydration.
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [currentParticipantProfiles, setCurrentParticipantProfiles] = useState<
+    Record<string, CurrentParticipantProfile>
+  >({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -155,6 +164,56 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
       },
     );
   }, [user]);
+
+  const participantIdsKey = useMemo(() => {
+    if (!user) return "";
+    const participantRoles = new Map<string, UserRole>();
+    for (const conversation of conversations) {
+      const participantId = conversation.memberIds.find((id) => id !== user.uid);
+      if (participantId) {
+        participantRoles.set(
+          participantId,
+          conversation.participantProfiles?.[participantId]?.role ?? "CLIENT",
+        );
+      }
+    }
+    return JSON.stringify([...participantRoles.entries()].sort(([a], [b]) => a.localeCompare(b)));
+  }, [conversations, user?.uid]);
+
+  useEffect(() => {
+    if (!db || !participantIdsKey) {
+      setCurrentParticipantProfiles({});
+      return;
+    }
+
+    const participants = JSON.parse(participantIdsKey) as [string, UserRole][];
+    const unsubscribe = participants.map(([participantId, role]) => {
+      const profileCollection = role === "ARTIST" ? "artists" : "chatProfiles";
+      return onSnapshot(doc(db, profileCollection, participantId), (snapshot) => {
+        const data = snapshot.exists() ? snapshot.data() : null;
+        setCurrentParticipantProfiles((current) => ({
+          ...current,
+          [participantId]: {
+            name: typeof data?.name === "string"
+              ? data.name
+              : typeof data?.stageName === "string"
+                ? data.stageName
+                : undefined,
+            avatarUrl: typeof data?.avatarUrl === "string" && data.avatarUrl.trim()
+              ? data.avatarUrl
+              : null,
+          },
+        }));
+      }, () => {
+        setCurrentParticipantProfiles((current) => ({
+          ...Object.fromEntries(
+            Object.entries(current).filter(([id]) => id !== participantId),
+          ),
+        }));
+      });
+    });
+    return () => unsubscribe.forEach((stop) => stop());
+  }, [participantIdsKey]);
 
   const openConversation = useCallback(
     async (other: OtherParticipant) => {
@@ -245,6 +304,7 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
     <MessagingContext.Provider
       value={{
         conversations,
+        currentParticipantProfiles,
         unreadCount,
         loading,
         error,
