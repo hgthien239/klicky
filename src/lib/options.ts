@@ -1,4 +1,5 @@
 export const STYLE_OPTIONS = [
+  "Mọi phong cách",
   "Hàn Quốc",
   "Nhật Bản",
   "Douyin",
