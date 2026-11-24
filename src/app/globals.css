@@ -2851,16 +2851,62 @@ div,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 19px 20px;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 16px 20px;
   border-bottom: 1px solid var(--line);
 }
 .dashboard-panel-head h2 {
-  font: 800 14px "Plus Jakarta Sans";
+  font: 800 15px "Plus Jakarta Sans";
   margin: 0;
 }
-.dashboard-panel-head span {
-  font-size: 10px;
+.dashboard-seg-control {
+  display: inline-flex;
+  align-items: center;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 3px;
+  gap: 3px;
+}
+.dashboard-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 0;
+  background: transparent;
   color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.dashboard-seg-btn:hover {
+  color: var(--ink);
+}
+.dashboard-seg-btn.active {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.dashboard-seg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+  color: var(--muted);
+}
+.dashboard-seg-btn.active .dashboard-seg-badge {
+  background: var(--coral);
+  color: #fff;
 }
 .booking-row {
   display: grid;
@@ -3810,6 +3856,15 @@ div,
   }
 }
 @media (max-width: 430px) {
+  .dashboard-seg-control {
+    width: 100%;
+  }
+  .dashboard-seg-btn {
+    flex: 1;
+    justify-content: center;
+    padding: 6px 8px;
+    font-size: 11px;
+  }
   .booking-row {
     grid-template-columns: minmax(0, 1fr);
   }

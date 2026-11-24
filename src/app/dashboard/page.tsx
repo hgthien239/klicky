@@ -15,7 +15,7 @@ import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { getArtistBySlug, getBookingsForUser } from "@/lib/data";
 import { isAdminEmail } from "@/lib/roles";
 import { formatBookingSlot } from "@/lib/availability";
-import { formatDate, formatPrice } from "@/lib/format";
+import { formatDate, formatPrice, statusLabel } from "@/lib/format";
 import type { Booking } from "@/types";
 import { useMessaging } from "@/context/MessagingContext";
 export default function DashboardPage() {
@@ -26,6 +26,9 @@ export default function DashboardPage() {
   const [bookingsLoading, setBookingsLoading] = useState(false);
   const [chatBusyId, setChatBusyId] = useState("");
   const [chatError, setChatError] = useState("");
+  const [activeTab, setActiveTab] = useState<"ONGOING" | "COMPLETED">(
+    "ONGOING",
+  );
   const isArtist = user?.role === "ARTIST";
   const isAdmin = isAdminEmail(user?.email);
   useLoadingProgress(loading || bookingsLoading);
@@ -75,16 +78,21 @@ export default function DashboardPage() {
     }
   }
   if (loading || !user) return null;
-  const pending = bookings.filter(
+  const ongoingBookings = bookings.filter(
     (item) => !["COMPLETED", "CANCELLED"].includes(item.status),
-  ).length;
-  const total = bookings.reduce((sum, item) => sum + item.totalAmount, 0);
+  );
+  const completedBookings = bookings.filter(
+    (item) => item.status === "COMPLETED",
+  );
+  const displayedBookings =
+    activeTab === "ONGOING" ? ongoingBookings : completedBookings;
+
   return (
     <div className="container dashboard-shell">
       <div className="dashboard-top">
         <div>
-          <span className="eyebrow">ĐƠN HÀNG</span>
-          <h1>{isArtist ? "Your studio" : "Your bookings"}</h1>
+          <span className="eyebrow">TRANG CÁ NHÂN</span>
+          <h1>{isArtist ? "Your studio" : "Đơn đặt hàng của bạn"}</h1>
           <p>Xin chào, {user.fullName}! </p>
         </div>
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
@@ -109,43 +117,55 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
-      <div className="dashboard-stats">
-        <div className="dashboard-stat">
-          <span>{isArtist ? "Đơn đang xử lý" : "Lịch đang diễn ra"}</span>
-          <strong>{pending.toString().padStart(2, "0")}</strong>
-        </div>
-        <div className="dashboard-stat">
-          <span>
-            {isArtist ? "Tổng giá trị booking" : "Tổng giá trị dịch vụ"}
-          </span>
-          <strong style={{ fontSize: 20 }}>{formatPrice(total)}</strong>
-        </div>
-        <div className="dashboard-stat">
-          <span>{isArtist ? "Đơn đã hoàn tất" : "Đơn hoàn tất"}</span>
-          <strong>
-            {bookings
-              .filter((item) => item.status === "COMPLETED")
-              .length.toString()
-              .padStart(2, "0")}
-          </strong>
-        </div>
-      </div>
       <div className="dashboard-content">
         <section className="dashboard-panel">
           <div className="dashboard-panel-head">
-            <h2>{isArtist ? "Booking requests" : "Lịch hẹn của bạn"}</h2>
-            <span>{bookings.length} đơn</span>
+            <h2>Đơn hàng</h2>
+            <div className="dashboard-seg-control" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "ONGOING"}
+                className={`dashboard-seg-btn ${activeTab === "ONGOING" ? "active" : ""}`}
+                onClick={() => setActiveTab("ONGOING")}
+              >
+                <span>Đang diễn ra</span>
+                <span className="dashboard-seg-badge">
+                  {ongoingBookings.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "COMPLETED"}
+                className={`dashboard-seg-btn ${activeTab === "COMPLETED" ? "active" : ""}`}
+                onClick={() => setActiveTab("COMPLETED")}
+              >
+                <span>Đã hoàn thành</span>
+                <span className="dashboard-seg-badge">
+                  {completedBookings.length}
+                </span>
+              </button>
+            </div>
           </div>
           {chatError && <p className="dashboard-chat-error">{chatError}</p>}
-          {bookings.length === 0 ? (
+          {displayedBookings.length === 0 ? (
             <div className="empty-state" style={{ margin: 18 }}>
-              <h3>Chưa có lịch hẹn</h3>
+              <h3>
+                {activeTab === "ONGOING"
+                  ? "Chưa có lịch hẹn đang diễn ra"
+                  : "Chưa có lịch hẹn đã hoàn thành"}
+              </h3>
               <p>
-                {isArtist
-                  ? "Các yêu cầu đặt lịch mới sẽ xuất hiện tại đây."
-                  : "Những dịch vụ bạn đặt sẽ được lưu ở đây."}
+                {activeTab === "ONGOING"
+                  ? isArtist
+                    ? "Các yêu cầu đặt lịch mới sẽ xuất hiện tại đây."
+                    : "Những dịch vụ bạn đang đặt sẽ được lưu ở đây."
+                  : isArtist
+                    ? "Những đơn hàng đã hoàn tất sẽ hiển thị tại đây."
+                    : "Các đơn hàng đã hoàn thành của bạn sẽ xuất hiện tại đây."}
               </p>
-              {!isArtist && (
+              {!isArtist && activeTab === "ONGOING" && (
                 <Link
                   href="/explore"
                   className="button button-primary button-small"
@@ -155,7 +175,7 @@ export default function DashboardPage() {
               )}
             </div>
           ) : (
-            bookings.map((booking) => (
+            displayedBookings.map((booking) => (
               <div className="booking-row" key={booking.id}>
                 <div className="booking-row-summary">
                   <div className="booking-row-field">
@@ -206,7 +226,7 @@ export default function DashboardPage() {
         </section>
         <aside>
           <div className="quick-panel">
-            <h3>Quick access</h3>
+            <h3>Truy cập nhanh</h3>
             <Link className="quick-link" href="/explore">
               <span>
                 <Plus size={14} style={{ display: "inline", marginRight: 8 }} />
