@@ -234,7 +234,7 @@ service cloud.firestore {
             && request.resource.data.unreadCounts[request.auth.uid]
               == resource.data.unreadCounts[request.auth.uid]
             && request.resource.data.unreadCounts[otherConversationMember(resource.data)]
-              == resource.data.unreadCounts[otherConversationMember(resource.data)] + 1)
+              >= resource.data.unreadCounts[otherConversationMember(resource.data)] + 1)
         );
       allow delete: if false;
 
@@ -245,12 +245,13 @@ service cloud.firestore {
         allow create: if signedIn()
           && get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberIds
             .hasAny([request.auth.uid])
-          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'createdAt', 'imageUrl'])
           && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.createdAt == request.time
           && request.resource.data.text is string
-          && request.resource.data.text.size() > 0
           && request.resource.data.text.size() <= 4000
-          && request.resource.data.createdAt == request.time;
+          && (!('imageUrl' in request.resource.data) || (request.resource.data.imageUrl is string && request.resource.data.imageUrl.size() <= 2000))
+          && (request.resource.data.text.size() > 0 || ('imageUrl' in request.resource.data && request.resource.data.imageUrl.size() > 0));
         allow update, delete: if false;
       }
     }

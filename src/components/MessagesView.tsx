@@ -6,10 +6,13 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  Image as ImageIcon,
+  LoaderCircle,
   MessageCircle,
   MoreHorizontal,
   Send,
   UserRound,
+  X as XIcon,
 } from "lucide-react";
 import {
   collection,
@@ -24,13 +27,15 @@ import {
 } from "firebase/firestore";
 import { useAuth } from "@/context/AuthContext";
 import { useMessaging, type Conversation } from "@/context/MessagingContext";
-import { db } from "@/lib/firebase";
+import { auth, db } from "@/lib/firebase";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
+import ImageLightbox from "@/components/ImageLightbox";
 
 type ChatMessage = {
   id: string;
   senderId: string;
   text: string;
+  imageUrl?: string;
   createdAt?: Timestamp | null;
 };
 
@@ -73,8 +78,77 @@ export default function MessagesView({
   const [sending, setSending] = useState(false);
   const [threadError, setThreadError] = useState("");
   const [threadLoading, setThreadLoading] = useState(false);
+  const [pendingImages, setPendingImages] = useState<string[]>([]);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   useLoadingProgress(inboxLoading || threadLoading);
+
+  useEffect(() => {
+    setPendingImages([]);
+    setUploadingCount(0);
+  }, [selectedConversationId]);
+
+  async function handleSelectImages(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    setThreadError("");
+    const fileList = Array.from(files);
+    const validFiles: File[] = [];
+
+    for (const file of fileList) {
+      if (!file.type.startsWith("image/")) {
+        setThreadError("Vui lòng chọn tệp hình ảnh.");
+        continue;
+      }
+      if (file.size > 10 * 1024 * 1024) {
+        setThreadError("Ảnh vượt quá dung lượng tối đa 10 MB.");
+        continue;
+      }
+      validFiles.push(file);
+    }
+
+    if (validFiles.length === 0) return;
+
+    const firebaseUser = auth?.currentUser;
+    if (!firebaseUser) {
+      setThreadError("Vui lòng đăng nhập để gửi ảnh.");
+      return;
+    }
+
+    setUploadingCount((prev) => prev + validFiles.length);
+
+    try {
+      const token = await firebaseUser.getIdToken();
+      const uploadPromises = validFiles.map(async (file) => {
+        const formData = new FormData();
+        formData.set("file", file);
+        formData.set("folder", "messages");
+        const response = await fetch("/api/imagekit-upload", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+        const result = (await response.json()) as {
+          url?: string;
+          error?: string;
+        };
+        if (!response.ok || !result.url) {
+          throw new Error(result.error ?? "Không thể tải ảnh lên.");
+        }
+        return result.url;
+      });
+
+      const uploadedUrls = await Promise.all(uploadPromises);
+      setPendingImages((prev) => [...prev, ...uploadedUrls]);
+    } catch (err) {
+      setThreadError(
+        err instanceof Error ? err.message : "Có lỗi khi tải ảnh.",
+      );
+    } finally {
+      setUploadingCount((prev) => Math.max(0, prev - validFiles.length));
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  }
 
   const activeConversation = useMemo(
     () => conversations.find((item) => item.id === selectedConversationId),
@@ -152,34 +226,68 @@ export default function MessagesView({
   async function sendMessage(event: React.FormEvent) {
     event.preventDefault();
     const text = draft.trim();
+    const images = [...pendingImages];
     if (
-      !text ||
+      (!text && images.length === 0) ||
       !selectedConversationId ||
       !user ||
       !otherUid ||
       !db ||
-      sending
+      sending ||
+      uploadingCount > 0
     )
       return;
+
     setSending(true);
     setThreadError("");
     try {
       const batch = writeBatch(db);
-      const messageRef = doc(
-        collection(db, "conversations", selectedConversationId, "messages"),
-      );
-      batch.set(messageRef, {
-        senderId: user.uid,
-        text,
-        createdAt: serverTimestamp(),
-      });
+      const baseTime = Date.now();
+      let index = 0;
+
+      // Mỗi ảnh là 1 tin nhắn (bong bóng chat) riêng biệt
+      for (const imageUrl of images) {
+        const messageId = `${baseTime}_${String(index++).padStart(3, "0")}_${crypto.randomUUID().slice(0, 6)}`;
+        const messageRef = doc(
+          collection(db, "conversations", selectedConversationId, "messages"),
+          messageId,
+        );
+        batch.set(messageRef, {
+          senderId: user.uid,
+          text: "",
+          imageUrl,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      // Lời nhắn (nếu có) là 1 tin nhắn (bong bóng chat) riêng biệt
+      if (text) {
+        const messageId = `${baseTime}_${String(index++).padStart(3, "0")}_${crypto.randomUUID().slice(0, 6)}`;
+        const messageRef = doc(
+          collection(db, "conversations", selectedConversationId, "messages"),
+          messageId,
+        );
+        batch.set(messageRef, {
+          senderId: user.uid,
+          text,
+          createdAt: serverTimestamp(),
+        });
+      }
+
+      const lastMessageText = text || "[Hình ảnh]";
+
       batch.update(doc(db, "conversations", selectedConversationId), {
-        lastMessage: { text, senderId: user.uid },
+        lastMessage: {
+          text: lastMessageText,
+          senderId: user.uid,
+        },
         updatedAt: serverTimestamp(),
         [`unreadCounts.${otherUid}`]: increment(1),
       });
+
       await batch.commit();
       setDraft("");
+      setPendingImages([]);
     } catch (error) {
       console.error("[Klicky Messages] Không thể gửi tin nhắn:", error);
       setThreadError("Tin nhắn chưa gửi được. Vui lòng thử lại.");
@@ -389,7 +497,24 @@ export default function MessagesView({
                             {mine ? "" : otherProfile?.name}
                           </span>
                         )}
-                        <div className="message-bubble">{message.text}</div>
+                        {message.imageUrl && (
+                          <div className="message-image-wrap">
+                            <ImageLightbox
+                              src={message.imageUrl}
+                              alt="Ảnh trong tin nhắn"
+                              className="message-image-trigger"
+                            >
+                              <img
+                                src={message.imageUrl}
+                                alt="Ảnh trong tin nhắn"
+                                loading="lazy"
+                              />
+                            </ImageLightbox>
+                          </div>
+                        )}
+                        {message.text && (
+                          <div className="message-bubble">{message.text}</div>
+                        )}
                         {showTime && (
                           <time>{formatMessageTime(message.createdAt)}</time>
                         )}
@@ -400,6 +525,35 @@ export default function MessagesView({
                 <div ref={bottomRef} />
               </div>
               <form className="message-composer" onSubmit={sendMessage}>
+                {(pendingImages.length > 0 || uploadingCount > 0) && (
+                  <div className="composer-image-preview-area">
+                    {pendingImages.map((url, i) => (
+                      <div
+                        className="composer-image-preview"
+                        key={`${url}-${i}`}
+                      >
+                        <img src={url} alt="" />
+                        <button
+                          type="button"
+                          className="composer-image-remove"
+                          onClick={() =>
+                            setPendingImages((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
+                          aria-label="Xóa ảnh"
+                        >
+                          <XIcon size={12} />
+                        </button>
+                      </div>
+                    ))}
+                    {uploadingCount > 0 && (
+                      <div className="composer-image-upload-slot">
+                        <LoaderCircle size={16} className="animate-spin" />
+                      </div>
+                    )}
+                  </div>
+                )}
                 <textarea
                   value={draft}
                   onChange={(event) => setDraft(event.target.value)}
@@ -415,10 +569,38 @@ export default function MessagesView({
                   rows={1}
                 />
                 <div className="composer-bottom">
-                  <span></span>
+                  <div className="composer-actions">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/jpeg,image/png,image/webp,image/avif,image/gif"
+                      hidden
+                      onChange={(event) =>
+                        handleSelectImages(event.target.files)
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="composer-action-btn"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={sending}
+                      aria-label="Đính kèm hình ảnh"
+                    >
+                      {uploadingCount > 0 ? (
+                        <LoaderCircle size={18} className="animate-spin" />
+                      ) : (
+                        <ImageIcon size={18} />
+                      )}
+                    </button>
+                  </div>
                   <button
                     type="submit"
-                    disabled={!draft.trim() || sending}
+                    disabled={
+                      (!draft.trim() && pendingImages.length === 0) ||
+                      sending ||
+                      uploadingCount > 0
+                    }
                     aria-label="Gửi tin nhắn"
                   >
                     <Send size={17} />

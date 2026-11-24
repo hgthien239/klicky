@@ -4351,7 +4351,35 @@ div,
   color: var(--subtle);
   font-size: 9px;
 }
-.composer-bottom button {
+.composer-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.composer-action-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line) !important;
+  border-radius: 50% !important;
+  background: transparent !important;
+  color: var(--muted) !important;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+.composer-action-btn:hover:not(:disabled) {
+  color: var(--coral) !important;
+  border-color: var(--coral) !important;
+  background: color-mix(in srgb, var(--coral) 8%, transparent) !important;
+  transform: scale(1.05);
+}
+.composer-action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+.composer-bottom button[type="submit"] {
   width: 34px;
   height: 34px;
   display: grid;
@@ -4365,12 +4393,109 @@ div,
     transform 0.15s,
     opacity 0.15s;
 }
-.composer-bottom button:hover:not(:disabled) {
+.composer-bottom button[type="submit"]:hover:not(:disabled) {
   transform: scale(1.05);
 }
-.composer-bottom button:disabled {
+.composer-bottom button[type="submit"]:disabled {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+/* Message image */
+.message-bubble.has-image {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.message-image-wrap {
+  line-height: 0;
+  margin-bottom: 4px;
+}
+.message-image-wrap:last-child {
+  margin-bottom: 0;
+}
+.message-image-trigger {
+  display: block;
+  border: 0;
+  padding: 0;
+  background: transparent !important;
+  cursor: pointer;
+  border-radius: 14px;
+  overflow: hidden;
+  max-width: min(280px, 70vw);
+  max-height: 340px;
+  line-height: 0;
+}
+.message-image-trigger img {
+  width: 100%;
+  max-width: min(280px, 70vw);
+  max-height: 340px;
+  object-fit: cover;
+  border-radius: 14px;
+  display: block;
+  transition:
+    transform 0.2s ease,
+    opacity 0.2s ease;
+}
+.message-image-trigger:hover img {
+  opacity: 0.94;
+}
+
+/* Composer image preview */
+.composer-image-preview-area {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.composer-image-preview {
+  position: relative;
+  display: inline-flex;
+  border-radius: 10px;
+  border: none;
+  background: var(--surface-soft);
+  padding: 3px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.08);
+}
+.composer-image-preview img {
+  width: 52px;
+  height: 52px;
+  object-fit: cover;
+  border-radius: 7px;
+  display: block;
+}
+.composer-image-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50% !important;
+  background: var(--ink) !important;
+  color: #fff !important;
+  border: 1.5px solid var(--surface) !important;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  padding: 0 !important;
+  transition: all 0.15s ease;
+}
+.composer-image-remove:hover {
+  background: var(--coral) !important;
+  transform: scale(1.1);
+}
+.composer-image-upload-slot {
+  width: 52px;
+  height: 52px;
+  border-radius: 10px;
+  border: 1px dashed var(--line);
+  background: var(--surface-soft);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
 }
 .thread-placeholder,
 .thread-opening,
@@ -5462,11 +5587,17 @@ div,
   box-shadow: 0 24px 80px rgba(0, 0, 0, 0.4);
   cursor: default;
 }
-.image-lightbox-close {
+.image-lightbox-actions {
   position: absolute;
   top: 18px;
   right: 18px;
   z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.image-lightbox-btn,
+.image-lightbox-close {
   width: 44px;
   height: 44px;
   display: grid;
@@ -5481,9 +5612,15 @@ div,
     background 0.15s,
     transform 0.15s;
 }
+.image-lightbox-btn:hover,
 .image-lightbox-close:hover {
   transform: scale(1.05);
   background: rgba(255, 255, 255, 0.24);
+}
+.image-lightbox-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
 }
 @keyframes image-lightbox-fade-in {
   from {
@@ -5532,9 +5669,13 @@ div,
     height: min(78dvh, 720px);
     max-width: none;
   }
-  .image-lightbox-close {
+  .image-lightbox-actions {
     top: 12px;
     right: 12px;
+    gap: 8px;
+  }
+  .image-lightbox-btn,
+  .image-lightbox-close {
     width: 40px;
     height: 40px;
   }
@@ -5677,7 +5818,6 @@ body:has(main .messages-page) .messages-auth-gate {
   }
 }
 
-
 /* =========================================================
    PAYMENT MODAL & VIETQR CHECKOUT FLOW
    ========================================================= */
@@ -5737,7 +5877,9 @@ body:has(main .messages-page) .messages-auth-gate {
 
 .payment-modal-header h2 {
   margin: 6px 0 0;
-  font: 800 24px "Plus Jakarta Sans", sans-serif;
+  font:
+    800 24px "Plus Jakarta Sans",
+    sans-serif;
   color: var(--ink);
 }
 
