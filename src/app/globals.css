@@ -93,8 +93,8 @@ img {
   display: block;
 }
 ::selection {
-  background: var(--blush);
-  color: #2a2121;
+  background: var(--coral);
+  color: #fff;
 }
 .font-display,
 h1,
@@ -3632,7 +3632,6 @@ div,
     grid-template-columns: minmax(0, 1fr);
   }
   .step-grid {
-    grid-template-columns: 1fr;
     gap: 10px;
   }
   .step-card {
@@ -3646,7 +3645,7 @@ div,
   }
   .footer-inner {
     grid-template-columns: 1fr 1fr;
-    gap: 28px 20px;
+    gap: 28px 0;
     padding-bottom: 35px;
   }
   .footer-brand {

@@ -42,6 +42,10 @@ export default function Navbar() {
   function handleMessagesClick(e: React.MouseEvent) {
     e.preventDefault();
     setOpen(false);
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      router.push("/messages");
+      return;
+    }
     const liveId = conversations[0]?.id;
     const cachedId = readLastConversationId();
     const target = liveId ?? cachedId;
