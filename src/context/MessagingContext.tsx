@@ -181,7 +181,8 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
   }, [conversations, user?.uid]);
 
   useEffect(() => {
-    if (!db || !participantIdsKey) {
+    const firestore = db;
+    if (!firestore || !participantIdsKey) {
       setCurrentParticipantProfiles({});
       return;
     }
@@ -189,7 +190,7 @@ export function MessagingProvider({ children }: { children: React.ReactNode }) {
     const participants = JSON.parse(participantIdsKey) as [string, UserRole][];
     const unsubscribe = participants.map(([participantId, role]) => {
       const profileCollection = role === "ARTIST" ? "artists" : "chatProfiles";
-      return onSnapshot(doc(db, profileCollection, participantId), (snapshot) => {
+      return onSnapshot(doc(firestore, profileCollection, participantId), (snapshot) => {
         const data = snapshot.exists() ? snapshot.data() : null;
         setCurrentParticipantProfiles((current) => ({
           ...current,
