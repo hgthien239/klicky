@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ClipboardEvent,
   type MouseEvent,
 } from "react";
 import { useRouter } from "next/navigation";
@@ -342,6 +343,57 @@ export default function AdminNewsManager() {
     }
   }
 
+  async function pasteImage(event: ClipboardEvent<HTMLDivElement>) {
+    const clipboardItems = Array.from(event.clipboardData.items)
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"));
+    const imageFiles = clipboardItems
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => Boolean(file));
+    if (!imageFiles.length) return;
+
+    event.preventDefault();
+    const selection = window.getSelection();
+    if (selection?.rangeCount && editorRef.current?.contains(selection.anchorNode)) {
+      savedRangeRef.current = selection.getRangeAt(0).cloneRange();
+    } else {
+      savedRangeRef.current = null;
+    }
+    setUploading(true);
+    setError("");
+    try {
+      for (const file of imageFiles) {
+        const imageUrl = await uploadImage(file);
+        editorRef.current?.focus();
+        const currentSelection = window.getSelection();
+        if (savedRangeRef.current && currentSelection) {
+          currentSelection.removeAllRanges();
+          currentSelection.addRange(savedRangeRef.current);
+        }
+        document.execCommand(
+          "insertHTML",
+          false,
+          `<figure><img src="${escapeHtml(imageUrl)}" alt=""><figcaption></figcaption></figure><p><br></p>`,
+        );
+        const nextSelection = window.getSelection();
+        if (nextSelection?.rangeCount) {
+          savedRangeRef.current = nextSelection.getRangeAt(0).cloneRange();
+        }
+      }
+      setForm((current) => ({
+        ...current,
+        bodyHtml: editorRef.current?.innerHTML ?? "",
+      }));
+    } catch (pasteError) {
+      setError(
+        pasteError instanceof Error
+          ? pasteError.message
+          : "Không thể tải ảnh vừa dán lên.",
+      );
+    } finally {
+      setUploading(false);
+    }
+  }
+
   async function saveArticle(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
@@ -473,7 +525,7 @@ export default function AdminNewsManager() {
         </div>
         {imageFile && <div className="news-image-insert-panel"><span>{imageFile.name}</span><input value={imageCaption} onChange={(event) => setImageCaption(event.target.value)} placeholder="Caption cho ảnh" aria-label="Caption ảnh" /><button className="button button-secondary button-small" type="button" onClick={insertImage} disabled={uploading || !imageCaption.trim()}>{uploading ? <LoaderCircle size={14} className="animate-spin" /> : <ImagePlus size={14} />}Chèn ảnh</button></div>}
         <div className="admin-news-writing-area">
-          <div ref={editorRef} className="news-rich-editor" contentEditable suppressContentEditableWarning role="textbox" aria-label="Nội dung bài viết" aria-multiline="true" data-placeholder="Bắt đầu viết nội dung…" onInput={() => setForm((current) => ({ ...current, bodyHtml: editorRef.current?.innerHTML ?? "" }))} />
+          <div ref={editorRef} className="news-rich-editor" contentEditable suppressContentEditableWarning role="textbox" aria-label="Nội dung bài viết" aria-multiline="true" data-placeholder="Bắt đầu viết nội dung…" onPaste={pasteImage} onInput={() => setForm((current) => ({ ...current, bodyHtml: editorRef.current?.innerHTML ?? "" }))} />
         </div>
         {error && <p className="news-admin-error admin-news-feedback" role="alert">{error}</p>}
         {notice && <p className="news-admin-notice admin-news-feedback" role="status">{notice}</p>}
