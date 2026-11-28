@@ -2,6 +2,7 @@ import type { NewsHeading } from "@/components/NewsArticleToc";
 
 const ALLOWED_TAGS = new Set([
   "p",
+  "div",
   "br",
   "h1",
   "h2",
@@ -27,6 +28,11 @@ function safeUrl(value: string) {
   return /^https:\/\//i.test(trimmed) ? trimmed : "";
 }
 
+function safeLinkUrl(value: string) {
+  const trimmed = value.trim();
+  return /^(https?:\/\/|mailto:)/i.test(trimmed) ? trimmed : "";
+}
+
 function escapeAttribute(value: string) {
   return value
     .replace(/&/g, "&amp;")
@@ -43,12 +49,14 @@ export function sanitizeNewsHtml(input: string): string {
       "",
     );
 
+  let safeAnchorOpen = false;
   return withoutExecutableContent.replace(
     /<\/?([a-z][a-z0-9-]*)\b([^>]*)>/gi,
     (original, rawTag: string, rawAttributes: string) => {
       const tag = rawTag.toLowerCase();
       if (!ALLOWED_TAGS.has(tag)) return "";
       if (tag === "br") return "<br>";
+      if (tag === "div") return original.startsWith("</") ? "</p>" : "<p>";
       if (tag === "img") {
         const source =
           rawAttributes.match(/\bsrc\s*=\s*(["'])(.*?)\1/i)?.[2] ?? "";
@@ -62,12 +70,17 @@ export function sanitizeNewsHtml(input: string): string {
       if (tag === "a" && !original.startsWith("</")) {
         const href =
           rawAttributes.match(/\bhref\s*=\s*(["'])(.*?)\1/i)?.[2] ?? "";
-        const safeHref = safeUrl(href);
+        const safeHref = safeLinkUrl(href);
+        safeAnchorOpen = Boolean(safeHref);
         return safeHref
           ? `<a href="${escapeAttribute(safeHref)}" target="_blank" rel="noopener noreferrer">`
           : "<span>";
       }
-      if (tag === "a" && original.startsWith("</")) return "</span>";
+      if (tag === "a" && original.startsWith("</")) {
+        const closeTag = safeAnchorOpen ? "</a>" : "</span>";
+        safeAnchorOpen = false;
+        return closeTag;
+      }
       return original.startsWith("</") ? `</${tag}>` : `<${tag}>`;
     },
   );

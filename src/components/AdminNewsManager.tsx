@@ -14,6 +14,8 @@ import {
   Bold,
   ImagePlus,
   Italic,
+  Link2,
+  List,
   LoaderCircle,
   Newspaper,
   Plus,
@@ -100,6 +102,11 @@ export default function AdminNewsManager() {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [activeModal, setActiveModal] = useState<"articles" | "settings" | null>(null);
+  const [linkDialogOpen, setLinkDialogOpen] = useState(false);
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkText, setLinkText] = useState("");
+  const [linkError, setLinkError] = useState("");
   useLoadingProgress(loading || loadingArticles);
 
   const loadArticles = useCallback(async () => {
@@ -208,6 +215,61 @@ export default function AdminNewsManager() {
         bodyHtml: editorRef.current?.innerHTML ?? "",
       }));
     }
+  }
+
+  function openLinkDialog(event: MouseEvent) {
+    event.preventDefault();
+    const selection = window.getSelection();
+    if (selection?.rangeCount && editorRef.current?.contains(selection.anchorNode)) {
+      const range = selection.getRangeAt(0).cloneRange();
+      savedRangeRef.current = range;
+      setLinkText(range.toString());
+    } else {
+      savedRangeRef.current = null;
+      setLinkText("");
+    }
+    setLinkUrl("");
+    setLinkError("");
+    setLinkDialogOpen(true);
+  }
+
+  function applyLink(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmedUrl = linkUrl.trim();
+    let parsedUrl: URL;
+    try {
+      parsedUrl = new URL(trimmedUrl);
+    } catch {
+      setLinkError("Nhập một đường dẫn URL hợp lệ.");
+      return;
+    }
+    if (!["https:", "http:", "mailto:"].includes(parsedUrl.protocol)) {
+      setLinkError("Liên kết chỉ hỗ trợ https, http hoặc email.");
+      return;
+    }
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    const selection = window.getSelection();
+    const range = savedRangeRef.current;
+    if (selection && range && editorRef.current.contains(range.commonAncestorContainer)) {
+      selection.removeAllRanges();
+      selection.addRange(range);
+      const anchor = document.createElement("a");
+      anchor.href = trimmedUrl;
+      anchor.textContent = linkText.trim() || range.toString() || trimmedUrl;
+      range.deleteContents();
+      range.insertNode(anchor);
+      range.setStartAfter(anchor);
+      range.collapse(true);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } else {
+      document.execCommand("insertHTML", false, `<a href="${escapeHtml(trimmedUrl)}">${escapeHtml(linkText.trim() || trimmedUrl)}</a>`);
+    }
+    setForm((current) => ({ ...current, bodyHtml: editorRef.current?.innerHTML ?? "" }));
+    setError("");
+    setLinkError("");
+    setLinkDialogOpen(false);
   }
 
   function chooseEditorImage(event: MouseEvent) {
@@ -378,271 +440,70 @@ export default function AdminNewsManager() {
   }
 
   return (
-    <div className="container admin-news-page">
-      <header className="admin-news-header">
-        <div>
-          <span className="eyebrow">ADMIN · KLICКY JOURNAL</span>
-          <h1>Quản lý tin tức</h1>
+    <div className="admin-news-page">
+      <nav className="admin-news-menubar" aria-label="Công cụ bài viết">
+        <div className="admin-news-brand"><Newspaper size={19} /><span>Klicky Journal</span></div>
+        <div className="admin-news-titlebar">
+          <input className="admin-news-title" value={form.title} onChange={(event) => { const title = event.target.value; setForm((current) => ({ ...current, title, slug: articleId ? current.slug : slugify(title) })); }} maxLength={140} required placeholder="Tiêu đề bài viết" aria-label="Tiêu đề bài viết" />
+          <span>{articleId ? "Đang chỉnh sửa" : "Bài viết mới"}</span>
         </div>
-        <button
-          className="button button-primary"
-          type="button"
-          onClick={startNewArticle}
-        >
-          <Plus size={16} /> Bài viết mới
-        </button>
-      </header>
-
-      <div className="admin-news-layout">
-        <aside className="admin-news-list">
-          <h2>
-            <Newspaper size={17} /> Bài viết ({articles.length})
-          </h2>
-          {loadingArticles ? null : articles.length ? (
-            articles.map((article) => (
-              <button
-                className={`admin-news-list-item ${article.id === articleId ? "active" : ""}`}
-                key={article.id}
-                type="button"
-                onClick={() => editArticle(article)}
-              >
-                <strong>{article.title || "Chưa có tiêu đề"}</strong>
-                <span>
-                  {article.status === "PUBLISHED" ? "Đã xuất bản" : "Bản nháp"}{" "}
-                  · {formatDate(article.updatedAt)}
-                </span>
-              </button>
-            ))
-          ) : (
-            <p className="muted">Chưa có bài viết nào.</p>
-          )}
-        </aside>
-
-        <form className="admin-news-editor" onSubmit={saveArticle}>
-          <div className="admin-news-form-top">
-            <span>{articleId ? "Chỉnh sửa bài viết" : "Bài viết mới"}</span>
-            <select
-              aria-label="Trạng thái bài viết"
-              value={form.status}
-              onChange={(event) =>
-                updateForm("status", event.target.value as ArticleStatus)
-              }
-            >
-              <option value="DRAFT">Bản nháp</option>
-              <option value="PUBLISHED">Xuất bản</option>
-            </select>
-          </div>
-          <label className="news-editor-field">
-            <span>Tiêu đề</span>
-            <input
-              value={form.title}
-              onChange={(event) => {
-                const title = event.target.value;
-                setForm((current) => ({
-                  ...current,
-                  title,
-                  slug: articleId ? current.slug : slugify(title),
-                }));
-              }}
-              maxLength={140}
-              required
-              placeholder="Tiêu đề bài viết"
-            />
-          </label>
-          <label className="news-editor-field">
-            <span>Đường dẫn (slug)</span>
-            <input
-              value={form.slug}
-              onChange={(event) =>
-                updateForm("slug", slugify(event.target.value))
-              }
-              maxLength={160}
-              required
-            />
-          </label>
-          <label className="news-editor-field">
-            <span>Mô tả ngắn cho SEO và trang danh sách</span>
-            <textarea
-              value={form.excerpt}
-              onChange={(event) => updateForm("excerpt", event.target.value)}
-              rows={3}
-              maxLength={240}
-              required
-            />
-            <small>{form.excerpt.length}/240 ký tự</small>
-          </label>
-          <label className="news-editor-field">
-            <span>Ảnh bìa URL (không bắt buộc)</span>
-            <input
-              type="url"
-              value={form.coverImage}
-              onChange={(event) => updateForm("coverImage", event.target.value)}
-              placeholder="https://…"
-            />
-          </label>
-          {form.coverImage && (
-            <label className="news-editor-field">
-              <span>Caption ảnh bìa (bắt buộc)</span>
-              <input
-                value={form.coverCaption}
-                onChange={(event) =>
-                  updateForm("coverCaption", event.target.value)
-                }
-                required
-              />
-            </label>
-          )}
-
-          <div className="news-editor-field">
-            <span>Nội dung bài viết</span>
-            <div
-              className="news-toolbar"
-              role="toolbar"
-              aria-label="Định dạng bài viết"
-            >
-              <button
-                type="button"
-                title="Đậm"
-                aria-label="Đậm"
-                onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                onClick={() => runEditorCommand("bold")}
-              >
-                <Bold size={16} />
-              </button>
-              <button
-                type="button"
-                title="Nghiêng"
-                aria-label="Nghiêng"
-                onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                onClick={() => runEditorCommand("italic")}
-              >
-                <Italic size={16} />
-              </button>
-              <button
-                type="button"
-                title="Gạch chân"
-                aria-label="Gạch chân"
-                onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                onClick={() => runEditorCommand("underline")}
-              >
-                <Underline size={16} />
-              </button>
-              <span />
-              {(["P", "H1", "H2", "H3"] as const).map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className="news-heading-tool"
-                  title={tag === "P" ? "Đoạn văn" : tag}
-                  onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                  onClick={() =>
-                    runEditorCommand("formatBlock", tag.toLowerCase())
-                  }
-                >
-                  {tag === "P" ? <AlignLeft size={15} /> : tag}
-                </button>
-              ))}
-              <span />
-              <button
-                type="button"
-                title="Thêm ảnh có caption"
-                aria-label="Thêm ảnh có caption"
-                onMouseDown={chooseEditorImage}
-              >
-                <ImagePlus size={16} />
-              </button>
-              <input
-                ref={imageInputRef}
-                type="file"
-                accept="image/jpeg,image/png,image/webp,image/avif"
-                hidden
-                onChange={(event) =>
-                  setImageFile(event.target.files?.[0] ?? null)
-                }
-              />
-            </div>
-            {imageFile && (
-              <div className="news-image-insert-panel">
-                <span>{imageFile.name}</span>
-                <input
-                  value={imageCaption}
-                  onChange={(event) => setImageCaption(event.target.value)}
-                  placeholder="Caption cho ảnh (bắt buộc)"
-                  aria-label="Caption ảnh"
-                />
-                <button
-                  className="button button-secondary button-small"
-                  type="button"
-                  onClick={insertImage}
-                  disabled={uploading || !imageCaption.trim()}
-                >
-                  {uploading ? (
-                    <LoaderCircle size={14} className="animate-spin" />
-                  ) : (
-                    <ImagePlus size={14} />
-                  )}
-                  Chèn ảnh
-                </button>
-              </div>
-            )}
-            <div
-              ref={editorRef}
-              className="news-rich-editor"
-              contentEditable
-              suppressContentEditableWarning
-              role="textbox"
-              aria-label="Nội dung bài viết"
-              aria-multiline="true"
-              data-placeholder="Bắt đầu viết nội dung…"
-              onInput={() =>
-                setForm((current) => ({
-                  ...current,
-                  bodyHtml: editorRef.current?.innerHTML ?? "",
-                }))
-              }
-            />
-          </div>
-
-          {error && (
-            <p className="news-admin-error" role="alert">
-              {error}
-            </p>
-          )}
-          {notice && (
-            <p className="news-admin-notice" role="status">
-              {notice}
-            </p>
-          )}
-          <div className="news-editor-actions">
-            {articleId && form.status === "PUBLISHED" && (
-              <a
-                className="button button-secondary"
-                href={`/news/${form.slug}`}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Xem bài viết
-              </a>
-            )}
-            <button
-              className="button button-primary"
-              type="submit"
-              disabled={saving || uploading}
-            >
-              {saving ? (
-                <LoaderCircle size={16} className="animate-spin" />
-              ) : (
-                <Save size={16} />
-              )}
-              {saving
-                ? "Đang lưu…"
-                : form.status === "PUBLISHED"
-                  ? "Xuất bản bài viết"
-                  : "Lưu bản nháp"}
-            </button>
-          </div>
+        <div className="admin-news-menu-actions">
+          <button type="button" onClick={() => setActiveModal("articles")}><Newspaper size={15} /> Bài viết</button>
+          <button type="button" onClick={() => setActiveModal("settings")}><AlignLeft size={15} /> Cài đặt bài viết</button>
+          <span className="admin-news-save-state">{saving ? "Đang lưu…" : notice || (articleId ? "Đã mở bài viết" : "Bản nháp mới")}</span>
+          <button className="admin-news-save" type="submit" form="news-article-form" disabled={saving || uploading}><Save size={15} />{form.status === "PUBLISHED" ? "Xuất bản" : "Lưu"}</button>
+        </div>
+      </nav>
+      <form id="news-article-form" className="admin-news-workspace" onSubmit={saveArticle}>
+        <div className="news-toolbar" role="toolbar" aria-label="Định dạng bài viết">
+          <button type="button" title="Đậm" aria-label="Đậm" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("bold")}><Bold size={16} /></button>
+          <button type="button" title="Nghiêng" aria-label="Nghiêng" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("italic")}><Italic size={16} /></button>
+          <button type="button" title="Gạch chân" aria-label="Gạch chân" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("underline")}><Underline size={16} /></button>
+          <span />
+          {(["P", "H1", "H2", "H3"] as const).map((tag) => <button key={tag} type="button" className="news-heading-tool" title={tag === "P" ? "Đoạn văn" : tag} onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("formatBlock", tag.toLowerCase())}>{tag === "P" ? <AlignLeft size={15} /> : tag}</button>)}
+          <span />
+          <button type="button" title="Danh sách dấu chấm đầu dòng" aria-label="Danh sách dấu chấm đầu dòng" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("insertUnorderedList")}><List size={16} /></button>
+          <button type="button" title="Danh sách đánh số" aria-label="Danh sách đánh số" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("insertOrderedList")}>1.</button>
+          <button type="button" title="Chèn liên kết" aria-label="Chèn liên kết" onMouseDown={openLinkDialog}><Link2 size={16} /></button>
+          <button type="button" title="Hoàn tác" aria-label="Hoàn tác" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("undo")}>↶</button>
+          <button type="button" title="Làm lại" aria-label="Làm lại" onMouseDown={(event: MouseEvent) => event.preventDefault()} onClick={() => runEditorCommand("redo")}>↷</button>
+          <span />
+          <button type="button" title="Thêm ảnh có caption" aria-label="Thêm ảnh có caption" onMouseDown={chooseEditorImage}><ImagePlus size={16} /></button>
+          <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={(event) => setImageFile(event.target.files?.[0] ?? null)} />
+        </div>
+        {imageFile && <div className="news-image-insert-panel"><span>{imageFile.name}</span><input value={imageCaption} onChange={(event) => setImageCaption(event.target.value)} placeholder="Caption cho ảnh" aria-label="Caption ảnh" /><button className="button button-secondary button-small" type="button" onClick={insertImage} disabled={uploading || !imageCaption.trim()}>{uploading ? <LoaderCircle size={14} className="animate-spin" /> : <ImagePlus size={14} />}Chèn ảnh</button></div>}
+        <div className="admin-news-writing-area">
+          <div ref={editorRef} className="news-rich-editor" contentEditable suppressContentEditableWarning role="textbox" aria-label="Nội dung bài viết" aria-multiline="true" data-placeholder="Bắt đầu viết nội dung…" onInput={() => setForm((current) => ({ ...current, bodyHtml: editorRef.current?.innerHTML ?? "" }))} />
+        </div>
+        {error && <p className="news-admin-error admin-news-feedback" role="alert">{error}</p>}
+        {notice && <p className="news-admin-notice admin-news-feedback" role="status">{notice}</p>}
+      </form>
+      {linkDialogOpen && <div className="admin-news-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setLinkDialogOpen(false); }}>
+        <form className="admin-news-modal admin-news-settings" role="dialog" aria-modal="true" aria-labelledby="news-link-title" onSubmit={applyLink}>
+          <header><h2 id="news-link-title">Chèn liên kết</h2><button type="button" aria-label="Đóng" onClick={() => setLinkDialogOpen(false)}>×</button></header>
+          <label className="news-editor-field"><span>Văn bản hiển thị</span><input value={linkText} onChange={(event) => setLinkText(event.target.value)} placeholder="Chọn text trong bài hoặc nhập nội dung" /></label>
+          <label className="news-editor-field"><span>Đường dẫn</span><input autoFocus value={linkUrl} onChange={(event) => setLinkUrl(event.target.value)} placeholder="https://example.com" required /></label>
+          {linkError && <p className="news-admin-error" role="alert">{linkError}</p>}
+          <button className="button button-primary" type="submit"><Link2 size={15} /> Chèn liên kết</button>
         </form>
-      </div>
+      </div>}
+      {activeModal && <div className="admin-news-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setActiveModal(null); }}>
+        <section className="admin-news-modal" role="dialog" aria-modal="true" aria-labelledby="admin-news-modal-title">
+          <header><h2 id="admin-news-modal-title">{activeModal === "articles" ? `Bài viết (${articles.length})` : "Cài đặt bài viết"}</h2><button type="button" aria-label="Đóng" onClick={() => setActiveModal(null)}>×</button></header>
+          {activeModal === "articles" ? <div className="admin-news-modal-list">
+            <button className="admin-news-new-item" type="button" onClick={() => { startNewArticle(); setActiveModal(null); }}><Plus size={16} /> Tạo bài viết mới</button>
+            {loadingArticles ? <p className="muted">Đang tải bài viết…</p> : articles.length ? articles.map((article) => <button className={`admin-news-list-item ${article.id === articleId ? "active" : ""}`} key={article.id} type="button" onClick={() => { editArticle(article); setActiveModal(null); }}><strong>{article.title || "Chưa có tiêu đề"}</strong><span>{article.status === "PUBLISHED" ? "Đã xuất bản" : "Bản nháp"} · {formatDate(article.updatedAt)}</span></button>) : <p className="muted">Chưa có bài viết nào.</p>}
+          </div> : <div className="admin-news-settings">
+            <label className="news-editor-field"><span>Đường dẫn (slug)</span><input value={form.slug} onChange={(event) => updateForm("slug", slugify(event.target.value))} maxLength={160} required /></label>
+            <label className="news-editor-field"><span>Mô tả ngắn cho SEO và trang danh sách</span><textarea value={form.excerpt} onChange={(event) => updateForm("excerpt", event.target.value)} rows={4} maxLength={240} required /><small>{form.excerpt.length}/240 ký tự</small></label>
+            <label className="news-editor-field"><span>Ảnh bìa URL (không bắt buộc)</span><input type="url" value={form.coverImage} onChange={(event) => updateForm("coverImage", event.target.value)} placeholder="https://…" /></label>
+            {form.coverImage && <label className="news-editor-field"><span>Caption ảnh bìa (bắt buộc)</span><input value={form.coverCaption} onChange={(event) => updateForm("coverCaption", event.target.value)} required /></label>}
+            <label className="news-editor-field"><span>Trạng thái bài viết</span><select value={form.status} onChange={(event) => updateForm("status", event.target.value as ArticleStatus)}><option value="DRAFT">Bản nháp</option><option value="PUBLISHED">Xuất bản</option></select></label>
+            {articleId && form.status === "PUBLISHED" && <a className="button button-secondary" href={`/news/${form.slug}`} target="_blank" rel="noreferrer">Xem bài viết</a>}
+            <button type="submit" form="news-article-form" className="button button-primary">Lưu cài đặt</button>
+          </div>}
+        </section>
+      </div>}
     </div>
   );
 }
