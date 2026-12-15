@@ -5,6 +5,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PageMotion from "@/components/PageMotion";
 import { LoadingProgressBar } from "@/context/LoadingProgressContext";
+import AIShortcut from "@/components/AIShortcut";
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -52,6 +53,7 @@ export default function RootLayout({
           <Navbar />
           <LoadingProgressBar />
           <PageMotion>{children}</PageMotion>
+          <AIShortcut />
           <Footer />
         </Providers>
       </body>

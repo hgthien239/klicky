@@ -120,6 +120,43 @@ main {
   min-height: 60vh;
 }
 
+.ai-shortcut {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 54px;
+  padding: 0 20px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--coral), var(--coral-dark));
+  color: #fff;
+  box-shadow: 0 10px 28px rgba(200, 83, 88, 0.34);
+  font-size: 13px;
+  font-weight: 900;
+  transition: transform 0.2s, box-shadow 0.2s;
+}
+.ai-shortcut:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 14px 32px rgba(200, 83, 88, 0.42);
+}
+.ai-shortcut:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--coral) 38%, transparent);
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .ai-shortcut {
+    right: max(16px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    min-height: 50px;
+    padding: 0 17px;
+  }
+}
+
 img {
   -webkit-user-drag: none;
   pointer-events: none;
