@@ -58,7 +58,7 @@ GEMINI_API_KEY=your_google_ai_studio_key
 
 ### Roles and freelancer administration
 
-- The administrator email is `hoangthienphan25@gmail.com`. Sign in with that verified Firebase Authentication account to access `/admin`.
+- Administrator emails are listed in `src/lib/roles.ts` (`ADMIN_EMAILS`) and in `firebase/firestore.rules` (`isAdmin()`). Add each admin email to both lists, then deploy the Firestore rules. Sign in with a verified Firebase Authentication account to access `/admin`.
 - Public sign-up creates **client** accounts only. Freelancer (`ARTIST`) roles and profile documents can only be provisioned by the administrator.
 - The admin form creates a Firebase Auth email/password account, writes its user and artist profiles, and sends an email-verification link. Freelancers must verify the email before signing in.
 - Firestore and Storage rules allow unverified freelancer access for development, while client booking actions and admin access require verified email. Deploy both updated rule files after changing them; hiding the admin page in the UI is not a security boundary.
@@ -79,7 +79,7 @@ The app creates a dynamic QR image URL through `https://img.vietqr.io/image/...`
 
 ## Freelancer applications
 
-The public `/freelancer` page collects a freelancer profile and emails submissions to `hoangthienphan25@gmail.com` using Resend. Configure these server-side environment variables in `.env.local` and in the deployment environment. The sender address/domain must be verified with Resend.
+The public `/freelancer` page collects a freelancer profile and emails submissions to the addresses in `ADMIN_EMAILS` using Resend. Configure these server-side environment variables in `.env.local` and in the deployment environment. The sender address/domain must be verified with Resend.
 
 ```dotenv
 RESEND_API_KEY=re_...

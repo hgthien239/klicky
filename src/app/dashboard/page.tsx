@@ -18,6 +18,8 @@ import { formatBookingSlot } from "@/lib/availability";
 import { formatDate, formatPrice, statusLabel } from "@/lib/format";
 import type { Booking } from "@/types";
 import { useMessaging } from "@/context/MessagingContext";
+import { collection, getDocs } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 function readBookingsCache(uid: string): Booking[] {
   try {
@@ -56,6 +58,9 @@ export default function DashboardPage() {
     return [];
   });
   const [bookingsLoading, setBookingsLoading] = useState(false);
+  const [adminStats, setAdminStats] = useState({ ongoing: 0, completed: 0, revenue: 0 });
+  const [adminStatsLoading, setAdminStatsLoading] = useState(true);
+  const [adminStatsError, setAdminStatsError] = useState("");
   const [chatBusyId, setChatBusyId] = useState("");
   const [chatError, setChatError] = useState("");
   const [activeTab, setActiveTab] = useState<"ONGOING" | "COMPLETED">(
@@ -89,6 +94,36 @@ export default function DashboardPage() {
     if (!loading && !user) router.push("/login");
     else refresh();
   }, [loading, user, router, refresh]);
+  useEffect(() => {
+    if (loading || !user || !isAdmin) return;
+    if (!db) {
+      setAdminStatsError("Firebase chưa được cấu hình.");
+      setAdminStatsLoading(false);
+      return;
+    }
+    let active = true;
+    setAdminStatsLoading(true);
+    setAdminStatsError("");
+    getDocs(collection(db, "bookings"))
+      .then((snapshot) => {
+        if (!active) return;
+        const allBookings = snapshot.docs.map((item) => item.data() as Booking);
+        const completed = allBookings.filter((booking) => booking.status === "COMPLETED");
+        setAdminStats({
+          ongoing: allBookings.filter((booking) => !["COMPLETED", "CANCELLED"].includes(booking.status)).length,
+          completed: completed.length,
+          revenue: completed.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0),
+        });
+      })
+      .catch((error: unknown) => {
+        console.error("Could not load admin booking statistics", error);
+        if (active) setAdminStatsError("Không tải được thống kê đơn hàng. Hãy kiểm tra quyền đọc bookings trong Firestore Rules.");
+      })
+      .finally(() => {
+        if (active) setAdminStatsLoading(false);
+      });
+    return () => { active = false; };
+  }, [loading, user, isAdmin]);
   async function messageBookingParticipant(booking: Booking) {
     if (!user) return;
     setChatBusyId(booking.id);
@@ -135,6 +170,9 @@ export default function DashboardPage() {
               <Link href="/admin" className="button button-secondary">
                 Quản lý freelancer
               </Link>
+              <Link href="/admin/applications" className="button button-secondary">
+                Phê duyệt hồ sơ
+              </Link>
               <Link href="/admin/news" className="button button-secondary">
                 Quản lý tin tức
               </Link>
@@ -151,6 +189,22 @@ export default function DashboardPage() {
           </Link>
         </div>
       </div>
+      {isAdmin && (
+        <>
+          {adminStatsError && <p className="auth-error" role="alert">{adminStatsError}</p>}
+          <section className="dashboard-stats" aria-label="Thống kê đơn hàng">
+            <article className="dashboard-stat checkout-panel">
+              <div><span>ĐƠN ĐANG THỰC HIỆN</span><strong>{adminStatsLoading ? "—" : adminStats.ongoing}</strong></div>
+            </article>
+            <article className="dashboard-stat checkout-panel">
+              <div><span>ĐƠN ĐÃ HOÀN THÀNH</span><strong>{adminStatsLoading ? "—" : adminStats.completed}</strong></div>
+            </article>
+            <article className="dashboard-stat checkout-panel">
+              <div><span>DOANH THU ĐƠN HOÀN TẤT</span><strong>{adminStatsLoading ? "—" : formatPrice(adminStats.revenue)}</strong></div>
+            </article>
+          </section>
+        </>
+      )}
       <div className="dashboard-content">
         <section className="dashboard-panel">
           <div className="dashboard-panel-head">

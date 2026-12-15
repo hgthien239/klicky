@@ -7,7 +7,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email == 'hoangthienphan25@gmail.com';
+        && request.auth.token.email in ['hoangthienphan25@gmail.com', 'detacngoc@gmail.com'];
     }
     function isArtistAccount(artistId) {
       return signedIn()
@@ -102,7 +102,7 @@ service cloud.firestore {
         && request.resource.data.totalAmount is number
         && request.resource.data.depositAmount is number
         && request.resource.data.remainingAmount is number;
-      allow get, list: if isBookingParty(resource.data);
+      allow get, list: if isAdmin() || isBookingParty(resource.data);
       allow update: if isBookingParty(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
         && request.resource.data.status in ['COMPLETED', 'BALANCE_REPORTED'];
@@ -163,6 +163,42 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    match /freelancerApplications/{applicationId} {
+      allow get, list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly([
+          'fullName', 'email', 'phone', 'city', 'services', 'styles',
+          'experience', 'startingPrice', 'portfolioUrl', 'socialUrl', 'bio',
+          'status', 'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'fullName', 'email', 'phone', 'city', 'services', 'styles',
+          'experience', 'startingPrice', 'portfolioUrl', 'socialUrl', 'bio',
+          'status', 'createdAt'
+        ])
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0 && request.resource.data.fullName.size() <= 100
+        && request.resource.data.email is string
+        && request.resource.data.email.size() > 0 && request.resource.data.email.size() <= 254
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() > 0 && request.resource.data.phone.size() <= 30
+        && request.resource.data.city is string
+        && request.resource.data.city.size() > 0 && request.resource.data.city.size() <= 100
+        && request.resource.data.services is list
+        && request.resource.data.services.size() > 0 && request.resource.data.services.size() <= 3
+        && request.resource.data.styles is list && request.resource.data.styles.size() <= 20
+        && request.resource.data.experience is string
+        && request.resource.data.experience.size() > 0 && request.resource.data.experience.size() <= 100
+        && request.resource.data.startingPrice is string
+        && request.resource.data.startingPrice.size() > 0 && request.resource.data.startingPrice.size() <= 40
+        && request.resource.data.portfolioUrl is string
+        && request.resource.data.portfolioUrl.size() > 0 && request.resource.data.portfolioUrl.size() <= 500
+        && request.resource.data.socialUrl is string && request.resource.data.socialUrl.size() <= 500
+        && request.resource.data.bio is string
+        && request.resource.data.bio.size() >= 30 && request.resource.data.bio.size() <= 2000
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if isAdmin();
+    }
     match /news/{articleId} {
       allow get, list: if resource.data.status == 'PUBLISHED' || isAdmin();
       allow create: if isAdmin()

@@ -9,6 +9,8 @@ import {
   Send,
 } from "lucide-react";
 import { STYLE_OPTIONS } from "@/lib/options";
+import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 
 const initialForm = {
   fullName: "",
@@ -79,24 +81,13 @@ export default function FreelancerPage() {
     setMessage("");
 
     try {
-      const response = await fetch("/api/freelancer-application", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+      if (!db) throw new Error("Hệ thống lưu hồ sơ chưa được cấu hình. Vui lòng thử lại sau.");
+      const { honeypot: _honeypot, ...application } = form;
+      await addDoc(collection(db, "freelancerApplications"), {
+        ...application,
+        status: "PENDING",
+        createdAt: serverTimestamp(),
       });
-      const result = (await response.json()) as { error?: string; field?: string };
-      if (!response.ok) {
-        if (result.field) {
-          setFieldErrors({ [result.field]: result.error ?? "Vui lòng kiểm tra lại thông tin này." });
-          document.getElementById(result.field)?.scrollIntoView({ behavior: "smooth", block: "center" });
-          window.setTimeout(() => document.getElementById(result.field!)?.focus(), 250);
-          setBusy(false);
-          return;
-        }
-        throw new Error(
-          result.error ?? "Chưa thể gửi hồ sơ. Vui lòng thử lại.",
-        );
-      }
       setStatus("success");
       setMessage("Hồ sơ đã được gửi! Klicky sẽ liên hệ bạn sớm nhất.");
       setForm(initialForm);

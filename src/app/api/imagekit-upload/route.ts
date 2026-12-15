@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAdminEmail } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
@@ -73,8 +74,7 @@ export async function POST(request: Request) {
     const folder = folderValue;
     if (
       folder === "news" &&
-      (identity.users?.[0]?.email?.trim().toLowerCase() !==
-        "hoangthienphan25@gmail.com" ||
+      (!isAdminEmail(identity.users?.[0]?.email) ||
         identity.users?.[0]?.emailVerified !== true)
     ) {
       return NextResponse.json(

@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import { STYLE_OPTIONS } from "@/lib/options";
+import { ADMIN_EMAILS } from "@/lib/roles";
 
 export const runtime = "nodejs";
 
-const recipient = "hoangthienphan25@gmail.com";
 const maxLengths = {
   fullName: 100,
   stageName: 80,
@@ -184,7 +184,7 @@ export async function POST(request: Request) {
       },
       body: JSON.stringify({
         from,
-        to: [recipient],
+        to: [...ADMIN_EMAILS],
         reply_to: data.email,
         subject: `Hồ sơ freelancer mới — ${data.stageName}`,
         text,

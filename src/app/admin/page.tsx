@@ -12,6 +12,7 @@ import {
   type Auth,
 } from "firebase/auth";
 import { collection, doc, getDocs, writeBatch } from "firebase/firestore";
+import { formatPrice } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadingProgress } from "@/context/LoadingProgressContext";
 import { db, getProvisioningAuth, isFirebaseConfigured } from "@/lib/firebase";
@@ -22,6 +23,7 @@ import AvailabilityEditor from "@/components/AvailabilityEditor";
 import type {
   AddonItem,
   Artist,
+  Booking,
   PackageItem,
   PortfolioItem,
   ServiceType,
@@ -106,6 +108,9 @@ export default function AdminPage() {
   const router = useRouter();
   const [form, setForm] = useState<FreelancerForm>(emptyForm);
   const [accounts, setAccounts] = useState<UserProfile[]>([]);
+  const [bookingStats, setBookingStats] = useState({ ongoing: 0, completed: 0, revenue: 0 });
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+  const [bookingStatsError, setBookingStatsError] = useState("");
   const [accountsLoading, setAccountsLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,6 +119,32 @@ export default function AdminPage() {
     loading || (Boolean(user && isAdminEmail(user.email)) && accountsLoading),
   );
 
+  const loadBookingStats = useCallback(async () => {
+    if (!db) {
+      setBookingStatsError("Firebase chưa được cấu hình cho ứng dụng.");
+      setBookingsLoading(false);
+      return;
+    }
+    setBookingStatsError("");
+    setBookingsLoading(true);
+    try {
+      const snapshot = await getDocs(collection(db, "bookings"));
+      const bookings = snapshot.docs.map((item) => ({ id: item.id, ...item.data() }) as Booking);
+      const completed = bookings.filter((booking) => booking.status === "COMPLETED");
+      setBookingStats({
+        ongoing: bookings.filter((booking) => !["COMPLETED", "CANCELLED"].includes(booking.status)).length,
+        completed: completed.length,
+        revenue: completed.reduce((total, booking) => total + (Number(booking.totalAmount) || 0), 0),
+      });
+    } catch (loadError) {
+      console.error("Could not load admin booking statistics", loadError);
+      setBookingStatsError(
+        "Không tải được đơn hàng. Nếu lỗi là permission-denied, hãy triển khai firebase/firestore.rules mới lên Firebase.",
+      );
+    } finally {
+      setBookingsLoading(false);
+    }
+  }, []);
   const loadAccounts = useCallback(async () => {
     if (!db) {
       setAccountsLoading(false);
@@ -143,6 +174,9 @@ export default function AdminPage() {
       router.replace("/dashboard");
       return;
     }
+    loadBookingStats().catch((loadError: unknown) => {
+      setError(loadError instanceof Error ? loadError.message : "Không thể tải thống kê đơn hàng.");
+    });
     loadAccounts().catch((loadError: unknown) => {
       setError(
         loadError instanceof Error
@@ -150,7 +184,7 @@ export default function AdminPage() {
           : "Không thể tải danh sách freelancer.",
       );
     });
-  }, [loading, user, router, loadAccounts]);
+  }, [loading, user, router, loadAccounts, loadBookingStats]);
 
   function update<K extends keyof FreelancerForm>(
     key: K,
@@ -335,9 +369,24 @@ export default function AdminPage() {
             ADMIN · TÀI KHOẢN FREELANCER
           </span>
           <h1>Quản lý freelancer</h1>
+          <Link href="/admin/applications" className="button button-secondary">Phê duyệt hồ sơ</Link>
         </div>
       </div>
 
+      {bookingStatsError && <div className="auth-error" role="alert" style={{ marginBottom: 16 }}>
+        {bookingStatsError} <button type="button" className="text-link" onClick={() => void loadBookingStats()}>Thử tải lại</button>
+      </div>}
+      <section className="dashboard-stats" aria-label="Thống kê đơn hàng">
+        <article className="dashboard-stat checkout-panel">
+          <div><span>ĐƠN ĐANG THỰC HIỆN</span><strong>{bookingsLoading ? "—" : bookingStats.ongoing}</strong></div>
+        </article>
+        <article className="dashboard-stat checkout-panel">
+          <div><span>ĐƠN ĐÃ HOÀN THÀNH</span><strong>{bookingsLoading ? "—" : bookingStats.completed}</strong></div>
+        </article>
+        <article className="dashboard-stat checkout-panel">
+          <div><span>DOANH THU ĐƠN HOÀN TẤT</span><strong>{bookingsLoading ? "—" : formatPrice(bookingStats.revenue)}</strong></div>
+        </article>
+      </section>
       <section className="checkout-panel" style={{ marginBottom: 28 }}>
         <h2>Freelancer đã tạo ({accounts.length})</h2>
         {accounts.length === 0 ? (
