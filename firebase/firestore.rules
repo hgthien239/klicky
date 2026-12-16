@@ -7,7 +7,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn()
         && request.auth.token.email_verified == true
-        && request.auth.token.email in ['hoangthienphan25@gmail.com', 'detacngoc@gmail.com'];
+        && request.auth.token.email in ['hoangthienphan25@gmail.com', 'detacngoc@gmail.com', 'phuongha2422@gmail.com'];
     }
     function isArtistAccount(artistId) {
       return signedIn()
@@ -266,7 +266,7 @@ service cloud.firestore {
         ) || isConversationMember(resource.data);
       allow list: if isConversationMember(resource.data);
       allow create: if signedIn()
-        && request.auth.token.email_verified == true
+        && (request.auth.token.email_verified == true || isArtistAccount(request.auth.uid))
         && request.resource.data.keys().hasOnly([
           'memberIds', 'participantProfiles', 'unreadCounts', 'lastMessage', 'updatedAt'
         ])

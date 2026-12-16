@@ -241,13 +241,21 @@ export async function getBookingsForUser(
 ): Promise<Booking[]> {
   if (db && isFirebaseConfigured && !uid.startsWith("demo-")) {
     try {
-      const q = query(
-        collection(db, "bookings"),
-        where(role === "CLIENT" ? "clientId" : "artistId", "==", uid),
-      );
-      const result = await getDocs(q);
-      return result.docs
-        .map((item) => ({ id: item.id, ...item.data() }) as Booking)
+      const bookings = collection(db, "bookings");
+      const queries = role === "ARTIST"
+        ? [
+            query(bookings, where("artistId", "==", uid)),
+            query(bookings, where("clientId", "==", uid)),
+          ]
+        : [query(bookings, where("clientId", "==", uid))];
+      const results = await Promise.all(queries.map((bookingQuery) => getDocs(bookingQuery)));
+      const uniqueBookings = new Map<string, Booking>();
+      results.forEach((result) => {
+        result.docs.forEach((item) => {
+          uniqueBookings.set(item.id, { id: item.id, ...item.data() } as Booking);
+        });
+      });
+      return [...uniqueBookings.values()]
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     } catch (error) {
       console.warn("Klicky: booking query failed", error);

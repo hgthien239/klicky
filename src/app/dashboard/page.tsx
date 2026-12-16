@@ -58,7 +58,11 @@ export default function DashboardPage() {
     return [];
   });
   const [bookingsLoading, setBookingsLoading] = useState(false);
-  const [adminStats, setAdminStats] = useState({ ongoing: 0, completed: 0, revenue: 0 });
+  const [adminStats, setAdminStats] = useState({
+    ongoing: 0,
+    completed: 0,
+    revenue: 0,
+  });
   const [adminStatsLoading, setAdminStatsLoading] = useState(true);
   const [adminStatsError, setAdminStatsError] = useState("");
   const [chatBusyId, setChatBusyId] = useState("");
@@ -108,21 +112,33 @@ export default function DashboardPage() {
       .then((snapshot) => {
         if (!active) return;
         const allBookings = snapshot.docs.map((item) => item.data() as Booking);
-        const completed = allBookings.filter((booking) => booking.status === "COMPLETED");
+        const completed = allBookings.filter(
+          (booking) => booking.status === "COMPLETED",
+        );
         setAdminStats({
-          ongoing: allBookings.filter((booking) => !["COMPLETED", "CANCELLED"].includes(booking.status)).length,
+          ongoing: allBookings.filter(
+            (booking) => !["COMPLETED", "CANCELLED"].includes(booking.status),
+          ).length,
           completed: completed.length,
-          revenue: completed.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0),
+          revenue: completed.reduce(
+            (sum, booking) => sum + (Number(booking.totalAmount) || 0),
+            0,
+          ),
         });
       })
       .catch((error: unknown) => {
         console.error("Could not load admin booking statistics", error);
-        if (active) setAdminStatsError("Không tải được thống kê đơn hàng. Hãy kiểm tra quyền đọc bookings trong Firestore Rules.");
+        if (active)
+          setAdminStatsError(
+            "Không tải được thống kê đơn hàng. Hãy kiểm tra quyền đọc bookings trong Firestore Rules.",
+          );
       })
       .finally(() => {
         if (active) setAdminStatsLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [loading, user, isAdmin]);
   async function messageBookingParticipant(booking: Booking) {
     if (!user) return;
@@ -170,7 +186,10 @@ export default function DashboardPage() {
               <Link href="/admin" className="button button-secondary">
                 Quản lý freelancer
               </Link>
-              <Link href="/admin/applications" className="button button-secondary">
+              <Link
+                href="/admin/applications"
+                className="button button-secondary"
+              >
                 Phê duyệt hồ sơ
               </Link>
               <Link href="/admin/news" className="button button-secondary">
@@ -191,30 +210,81 @@ export default function DashboardPage() {
       </div>
       {isAdmin && (
         <>
-          {adminStatsError && <p className="auth-error" role="alert">{adminStatsError}</p>}
+          {adminStatsError && (
+            <p className="auth-error" role="alert">
+              {adminStatsError}
+            </p>
+          )}
           <section className="dashboard-stats" aria-label="Thống kê đơn hàng">
             <article className="dashboard-stat checkout-panel">
-              <div><span>ĐƠN ĐANG THỰC HIỆN</span><strong>{adminStatsLoading ? "—" : adminStats.ongoing}</strong></div>
+              <div>
+                <span>ĐƠN ĐANG THỰC HIỆN</span>
+                <strong>{adminStatsLoading ? "—" : adminStats.ongoing}</strong>
+              </div>
             </article>
             <article className="dashboard-stat checkout-panel">
-              <div><span>ĐƠN ĐÃ HOÀN THÀNH</span><strong>{adminStatsLoading ? "—" : adminStats.completed}</strong></div>
+              <div>
+                <span>ĐƠN ĐÃ HOÀN THÀNH</span>
+                <strong>
+                  {adminStatsLoading ? "—" : adminStats.completed}
+                </strong>
+              </div>
             </article>
             <article className="dashboard-stat checkout-panel">
-              <div><span>DOANH THU ĐƠN HOÀN TẤT</span><strong>{adminStatsLoading ? "—" : formatPrice(adminStats.revenue)}</strong></div>
+              <div>
+                <span>DOANH THU ĐƠN HOÀN TẤT</span>
+                <strong>
+                  {adminStatsLoading ? "—" : formatPrice(adminStats.revenue)}
+                </strong>
+              </div>
             </article>
           </section>
         </>
       )}
       {isArtist && (
-        <section className="dashboard-stats" aria-label="Thống kê hoạt động freelancer">
+        <section
+          className="dashboard-stats"
+          aria-label="Thống kê hoạt động freelancer"
+        >
           <article className="dashboard-stat checkout-panel">
-            <div><span>ĐƠN ĐÃ HOÀN THÀNH</span><strong>{bookingsLoading ? "—" : completedBookings.length}</strong></div>
+            <div>
+              <span>ĐƠN ĐÃ HOÀN THÀNH</span>
+              <strong>
+                {bookingsLoading ? "—" : completedBookings.length}
+              </strong>
+            </div>
           </article>
           <article className="dashboard-stat checkout-panel">
-            <div><span>TỔNG DOANH THU</span><strong>{bookingsLoading ? "—" : formatPrice(completedBookings.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0))}</strong></div>
+            <div>
+              <span>TỔNG DOANH THU</span>
+              <strong>
+                {bookingsLoading
+                  ? "—"
+                  : formatPrice(
+                      completedBookings.reduce(
+                        (sum, booking) =>
+                          sum + (Number(booking.totalAmount) || 0),
+                        0,
+                      ),
+                    )}
+              </strong>
+            </div>
           </article>
           <article className="dashboard-stat checkout-panel">
-            <div><span>DOANH THU THỰC NHẬN (10%)</span><strong>{bookingsLoading ? "—" : formatPrice(completedBookings.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0) * 0.1)}</strong></div>
+            <div>
+              <span>DOANH THU THỰC NHẬN (90%)</span>
+              <strong>
+                {bookingsLoading
+                  ? "—"
+                  : formatPrice(
+                      completedBookings.reduce(
+                        (sum, booking) =>
+                          sum + (Number(booking.totalAmount) || 0),
+                        0,
+                      ) * 0.9,
+                    )}
+              </strong>
+            </div>
           </article>
         </section>
       )}
@@ -281,7 +351,8 @@ export default function DashboardPage() {
                 <div className="booking-row-summary">
                   <div className="booking-row-field">
                     <div className="booking-person">
-                      {booking.artistId !== user.uid && booking.artistAvatarUrl ? (
+                      {booking.artistId !== user.uid &&
+                      booking.artistAvatarUrl ? (
                         <img src={booking.artistAvatarUrl} alt="" />
                       ) : (
                         <span
@@ -291,7 +362,11 @@ export default function DashboardPage() {
                           <UserRound size={16} />
                         </span>
                       )}
-                      <strong>{booking.artistId === user.uid ? booking.clientName : booking.artistName}</strong>
+                      <strong>
+                        {booking.artistId === user.uid
+                          ? booking.clientName
+                          : booking.artistName}
+                      </strong>
                     </div>
                   </div>
                   <div className="booking-row-field">
