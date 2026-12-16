@@ -205,6 +205,19 @@ export default function DashboardPage() {
           </section>
         </>
       )}
+      {isArtist && (
+        <section className="dashboard-stats" aria-label="Thống kê hoạt động freelancer">
+          <article className="dashboard-stat checkout-panel">
+            <div><span>ĐƠN ĐÃ HOÀN THÀNH</span><strong>{bookingsLoading ? "—" : completedBookings.length}</strong></div>
+          </article>
+          <article className="dashboard-stat checkout-panel">
+            <div><span>TỔNG DOANH THU</span><strong>{bookingsLoading ? "—" : formatPrice(completedBookings.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0))}</strong></div>
+          </article>
+          <article className="dashboard-stat checkout-panel">
+            <div><span>DOANH THU THỰC NHẬN (10%)</span><strong>{bookingsLoading ? "—" : formatPrice(completedBookings.reduce((sum, booking) => sum + (Number(booking.totalAmount) || 0), 0) * 0.1)}</strong></div>
+          </article>
+        </section>
+      )}
       <div className="dashboard-content">
         <section className="dashboard-panel">
           <div className="dashboard-panel-head">
@@ -268,7 +281,7 @@ export default function DashboardPage() {
                 <div className="booking-row-summary">
                   <div className="booking-row-field">
                     <div className="booking-person">
-                      {booking.artistAvatarUrl ? (
+                      {booking.artistId !== user.uid && booking.artistAvatarUrl ? (
                         <img src={booking.artistAvatarUrl} alt="" />
                       ) : (
                         <span
@@ -278,7 +291,7 @@ export default function DashboardPage() {
                           <UserRound size={16} />
                         </span>
                       )}
-                      <strong>{booking.artistName}</strong>
+                      <strong>{booking.artistId === user.uid ? booking.clientName : booking.artistName}</strong>
                     </div>
                   </div>
                   <div className="booking-row-field">
