@@ -177,7 +177,13 @@ export default function DashboardPage() {
       <div className="dashboard-top">
         <div>
           <span className="eyebrow">TRANG CÁ NHÂN</span>
-          <h1>{isArtist ? "Your studio" : "Đơn đặt hàng của bạn"}</h1>
+          <h1>
+            {isArtist
+              ? "Your studio"
+              : isAdmin
+                ? "Trang quản trị"
+                : "Đơn đặt hàng của bạn"}
+          </h1>
           <p>Xin chào, {user.fullName}! </p>
         </div>
         <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}>
